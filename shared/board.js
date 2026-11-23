@@ -508,8 +508,14 @@
         if (!e || (e._sig !== sig && this.editing !== it.id)) {
           const fresh = this._card(it);
           fresh._sig = sig;
-          if (e) e.replaceWith(fresh); else this.layer.append(fresh);
+          if (e) { if (this._sizeObs) this._sizeObs.unobserve(e); e.replaceWith(fresh); } else this.layer.append(fresh);
           this.els.set(it.id, fresh); e = fresh;
+          // A node's ports move when its height changes after rendering (a column gains cards, text
+          // or images finish loading): redraw the links so they stay attached to the ports.
+          if (isNodeItem(it) && typeof ResizeObserver === 'function') {
+            if (!this._sizeObs) this._sizeObs = new ResizeObserver(() => this._renderLines());
+            this._sizeObs.observe(fresh);
+          }
         }
         e._item = it;
         if (this._inCol(it)) {
@@ -2701,7 +2707,7 @@
       inp.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
 
-    destroy() { if (this._unsub) this._unsub(); }
+    destroy() { if (this._unsub) this._unsub(); if (this._sizeObs) this._sizeObs.disconnect(); }
   }
 
   YVN.BoardView = BoardView;
