@@ -8,7 +8,7 @@ YouTube 沉浸式截圖筆記：**Chrome 擴充功能**（在 YouTube 旁邊直�
 /shared      共用原始碼（唯一來源）：schema、白板引擎、Markdown、Drive API、IndexedDB 同步、Lightbox/畫布編輯器
 /extension   Chrome Extension (Manifest V3)   ← 「載入未封裝項目」選這個資料夾
 /docs        GitHub Pages 網站 (SPA)           ← Pages 設定選 main 分支的 /docs
-/scripts     build.mjs：把 /shared 複製到 extension/shared 與 docs/shared，並產生圖示
+/scripts     build.mjs：把 /shared 複製到 extension/shared 與 docs/shared；icons.mjs：把 assets/logo.svg 轉成擴充功能圖示與網站 favicon
 ```
 
 > 修改 `/shared` 裡的檔案後請執行 `node scripts/build.mjs`，兩端才會拿到新版。
