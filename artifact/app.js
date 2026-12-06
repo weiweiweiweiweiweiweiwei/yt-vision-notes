@@ -5,6 +5,7 @@
   const YVN = window.YVN;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const el = YVN.el;
+  const SNAP = window.MLN_SNAPSHOT || null; // read-only snapshot build: the boards ship with the page, nothing is saved
   const strip = (v) => { if (!v) return null; const o = {}; for (const k in v) if (k[0] !== '_') o[k] = v[k]; return o; };
 
   // ---------- the viewer's frame: no confirm(), no window.open, downloads only through the platform ----------
@@ -226,8 +227,8 @@
       seek,
       toast,
       headerExtras: [
-        el('button', { class: 'yb-hbtn', title: 'Import a backup exported from the 米拉諾筆記 website (⚙ Settings → Export backup)', onclick: () => importInput.click() }, 'Import'),
-        el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status],
+        !SNAP && el('button', { class: 'yb-hbtn', title: 'Import a backup exported from the 米拉諾筆記 website (⚙ Settings → Export backup)', onclick: () => importInput.click() }, 'Import'),
+        !SNAP && el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status].filter(Boolean),
       onNavigate: (id) => {
         const want = id === YVN.HOME ? '#/' : `#/b/${encodeURIComponent(id)}`;
         if (location.hash !== want && !(id === YVN.HOME && !location.hash)) { ignoreHash = true; try { location.hash = want; } catch (e) { /* ignore */ } }
@@ -243,8 +244,42 @@
     window.yvnApp = { store, view };
   }
 
+  // ---------- read-only snapshot: a database that answers from the page's own data and ignores writes ----------
+  function snapDb(s) {
+    return {
+      collection: (name) => ({ onSnapshot(cb) { setTimeout(() => cb({ docChanges: () => (s[name] || []).map((d) => ({ type: 'added', doc: { id: d.id, data: () => JSON.parse(JSON.stringify(d.data)) } })) })); return () => {}; } }),
+      doc: () => ({ set: async () => {}, delete: async () => {} }),
+    };
+  }
+  /** Looking around (pan, zoom, open boards, search, links) works; anything that would change a card is stopped. */
+  function lockEditing(root) {
+    document.body.classList.add('mln-snap');
+    const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
+    root.addEventListener('pointerdown', (e) => { if (e.target.closest('.yb-item') && !e.target.closest('a,.yb-colfold')) e.stopPropagation(); }, true);
+    for (const t of ['dblclick', 'contextmenu', 'paste', 'drop', 'dragover', 'cut']) root.addEventListener(t, stop, true);
+    window.addEventListener('paste', stop, true);
+    root.addEventListener('keydown', (e) => {
+      const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (e.target.closest && e.target.closest('.yb-search')) return;
+      if ((mod && k === 'f') || k === 'escape' || k === '+' || k === '-' || k === '=' || k.startsWith('arrow')) return;
+      e.stopPropagation();
+      if (mod || k === 'delete' || k === 'backspace' || k.length === 1) e.preventDefault();
+    }, true);
+  }
+
   // ---------- boot ----------
   (async () => {
+    if (SNAP) {
+      store = new YVN.CollabStore(snapDb(SNAP), null);
+      await store.init();
+      setStatus('ok', 'Read-only', 'A snapshot of these notes: anyone with the link can look, nothing here can be changed');
+      start();
+      lockEditing(boardEl);
+      const r0 = parseHash();
+      await view.open(r0.board, r0.item);
+      if (!r0.item) requestAnimationFrame(() => setTimeout(() => view.fit(), 120));
+      return;
+    }
     const cl = window.claude;
     const [db, assets, u, dl] = cl && cl.use
       ? await Promise.all(['db', 'assets', 'user', 'downloads'].map((n) => cl.use(n).catch(() => null)))
