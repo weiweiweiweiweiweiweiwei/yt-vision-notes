@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遊戲改善建議</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a friendly, readable feedback board for a game team
+   IDEA a Milanote board: grey canvas, titled columns, white note cards, coloured notes for the asks
+   PICTURE the board itself, four columns filling the first screen, screenshots side by side in one row
+   COLOUR board grey, white cards, one soft tint per suggestion note, orange for the screenshot highlights
+   TYPE Inter + Noto Sans TC for everything, bold for titles
+   LAYOUT laptop: title bar then four columns in a row; 720px: two by two; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ececea,#1c1c1e);--top:light-dark(#fff,#262628);--ink:light-dark(#1d1d1f,#ececee);--soft:light-dark(#6e6e73,#a1a1a6);--col:light-dark(#dfdfdc,#2a2a2d);--card:light-dark(#fff,#333336);--line:light-dark(#e3e3e0,#444448);--shadow:light-dark(0 1px 2px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.5));--y:light-dark(#fff4c2,#4a4220);--b:light-dark(#dcecff,#1f3a5c);--g:light-dark(#dcf5e3,#1e4a2c);--p:light-dark(#f0e3ff,#3d2a57);--o:#ff9f0a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,16px);background:var(--top);border-bottom:1px solid var(--line);font-size:14px;color:var(--soft)}
+.top b{color:var(--ink);font-weight:600}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
+.logo i{width:10px;height:10px;border:2px solid var(--top);border-radius:2px}
+.head{padding:28px max(3vw,16px) 8px;max-width:1400px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0;color:var(--soft);max-width:64ch}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.45fr);gap:20px;align-items:start;padding:20px max(3vw,16px) 56px;max-width:1400px;margin:0 auto;background-image:radial-gradient(color-mix(in srgb,var(--soft) 22%,transparent) 1px,transparent 1.2px);background-size:22px 22px}
+.col{background:var(--col);border-radius:6px;padding:10px 10px 12px;display:flex;flex-direction:column;gap:8px}
+.col h2{font-size:15px;font-weight:600;margin:2px 4px 2px;display:flex;align-items:center;gap:8px;letter-spacing:0}
+.col h2 small{margin-left:auto;font-weight:400;color:var(--soft);font-size:13px}
+.card{background:var(--card);border-radius:3px;box-shadow:var(--shadow);padding:12px 14px;font-size:15px}
+.card p{margin:0}
+.card p+p{margin-top:8px}
+.ask{font-weight:500}
+.ask .k{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-bottom:2px}
+.y{background:var(--y)}.bl{background:var(--b)}.gr{background:var(--g)}.pu{background:var(--p)}
+.row{display:flex;gap:8px;align-items:flex-start}
+.shot{flex:1 1 0;padding:0;overflow:hidden;cursor:zoom-in;border:0;font:inherit;color:inherit;text-align:left}
+.shot img{display:block;width:100%;height:auto}
+.shot span{display:block;padding:6px 10px;font-size:13px;color:var(--soft)}
+.shot:focus-visible,.close:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:5px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{font-size:13px;color:var(--soft);font-weight:500}
+tr:last-child td{border-bottom:0}
+.up{color:light-dark(#1a7f37,#5bd07a)}
+.same{color:var(--soft)}
+.hl{background:color-mix(in srgb,var(--o) 22%,transparent);border-radius:3px;padding:0 3px}
+.tag{font-size:13px;font-weight:600;margin:0 0 6px}
+dialog{border:0;padding:0;background:transparent;max-width:min(92vw,560px);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog img{display:block;max-width:100%;max-height:86vh;border-radius:6px}
+.close{display:block;margin:10px auto 0;min-height:44px;padding:0 22px;border-radius:22px;border:0;background:#fff;color:#111;font:600 15px/1 inherit;cursor:pointer}
+.foot{padding:0 max(3vw,16px) 32px;max-width:1400px;margin:0 auto;font-size:13px;color:var(--soft)}
+@media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.head{padding-top:20px}}
+</style>
+</head>
+<body>
+<div class="top"><span class="logo"><i></i></span><span>Home</span><span>›</span><b>遊戲改善建議</b></div>
+
+<header class="head">
+  <h1>遊戲改善建議</h1>
+  <p class="lede">玩下來整理出四件事：分解裝備太費工、回城券要花寶石、換裝很麻煩，以及裝備等級的提升感不明顯。每一欄最上面的彩色便條是建議，下面是我的原始筆記和截圖。</p>
+</header>
+
+<main class="board">
+  <section class="col">
+    <h2>強化石 <small>2 則</small></h2>
+    <div class="card ask y"><span class="k">建議</span>加入「批量分解」：一次勾選多件裝備，或依稀有度一鍵分解。</div>
+    <div class="card"><p>改進：無法批量分解裝備</p></div>
+  </section>
+
+  <section class="col">
+    <h2>傳送券 <small>2 則</small></h2>
+    <div class="card ask bl"><span class="k">建議</span>回城券的取得方式比照傳送券，不必用寶石購買。</div>
+    <div class="card"><p>出發去地圖很遠的地方，可以用「傳送券」，但想要回家，「回城券」居然要用寶石買。</p></div>
+  </section>
+
+  <section class="col">
+    <h2>裝備預設集 <small>3 則</small></h2>
+    <div class="card ask gr"><span class="k">建議</span>新增「裝備預設集」，一鍵切換整套裝備；或至少讓玩家替裝備自訂名稱。</div>
+    <div class="card"><p>設置一個「裝備預設集」，因為不同職業（物理、魔法輸出），會需要不同的裝備。而且有時要刷小怪、有時要屠王，也會需要更換裝備。</p></div>
+    <div class="card"><p>或者，自己可以重新給裝備取名字。</p></div>
+  </section>
+
+  <section class="col">
+    <h2>裝備強度 <small>4 則</small></h2>
+    <div class="card ask pu"><span class="k">觀察</span>等級高 10 級，基礎能力只多約兩成；真正拉開差距的是隨機附加能力。</div>
+    <div class="row">
+      <button class="card shot" type="button" data-src="img/lv60.webp" aria-label="放大 Lv.60 項鍊截圖"><img src="img/lv60.webp" alt="史詩・星鑄項鍊 Lv.60 的能力截圖" width="521" height="1020"><span>Lv.60 星鑄項鍊</span></button>
+      <button class="card shot" type="button" data-src="img/lv50.webp" aria-label="放大 Lv.50 項鍊截圖"><img src="img/lv50.webp" alt="史詩・月晶項鍊 Lv.50 的能力截圖" width="505" height="1013"><span>Lv.50 月晶項鍊</span></button>
+    </div>
+    <div class="card">
+      <p class="tag">基礎能力對照</p>
+      <table>
+        <thead><tr><th>能力</th><th>Lv.50</th><th>Lv.60</th></tr></thead>
+        <tbody>
+          <tr><td>物理攻擊力</td><td>+4</td><td class="up">+5</td></tr>
+          <tr><td>魔法攻擊力</td><td>+4</td><td class="up">+5</td></tr>
+          <tr><td>最大 HP</td><td>+243</td><td class="up">+292</td></tr>
+          <tr><td>最大 MP</td><td>+203</td><td class="up">+243</td></tr>
+          <tr><td>王傷</td><td>+3%</td><td class="same">+3%</td></tr>
+          <tr><td>小怪傷</td><td>+5%</td><td class="same">+5%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <p>Lv.60 和 Lv.50 的基礎數值很接近，幾乎沒差 XD</p>
+      <p>反而，下面「隨機附加能力」才是重點。例如 Lv.50 的<span class="hl">掃蕩・小怪傷 +12.6%</span>，是基礎小怪傷 +5% 的兩倍多。</p>
+    </div>
+  </section>
+</main>
+
+<p class="foot">截圖與筆記來自米拉諾筆記的 Home 板。點截圖可放大。</p>
+
+<dialog id="zoom"><img id="zoomImg" alt=""><button class="close" type="button" id="zoomClose">關閉</button></dialog>
+
+<script>
+{
+  const d = document.getElementById('zoom'), im = document.getElementById('zoomImg');
+  for (const b of document.querySelectorAll('.shot')) b.addEventListener('click', () => {
+    im.src = b.dataset.src; im.alt = b.querySelector('img').alt;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  });
+  document.getElementById('zoomClose').addEventListener('click', () => d.close());
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+}
+</script>
+</body>
+</html>
