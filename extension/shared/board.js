@@ -478,6 +478,8 @@
           if (!e || e.classList.contains('yb-dragging')) continue;
           e.classList.add('yb-incol');
           e.style.left = ''; e.style.top = ''; e.style.width = ''; e.style.zIndex = '';
+          // images keep their own width inside a column (drag the corner to resize), so a wide column fits more side by side
+          if (k.type === 'shot' || k.type === 'image') e.style.setProperty('--ciw', (k.w || YVN.CARD_W[k.type]) + 'px');
           e.style.minHeight = FREE_H.has(k.type) && k.h ? k.h + 'px' : '';
           body.appendChild(e);
         }
@@ -769,10 +771,15 @@
         e.preventDefault();
         this._addFiles(files, this._toBoard(e.clientX, e.clientY), 'auto');
       });
+      // pasted cards land where the mouse is (when it is over the board), not in the next free slot
+      vp.addEventListener('pointermove', (e) => { this._ptr = { x: e.clientX, y: e.clientY }; });
+      vp.addEventListener('pointerleave', () => { this._ptr = null; });
       this.root.addEventListener('paste', (e) => {
         if (this.editing || e.target.closest('input,textarea')) return;
+        const at = this._ptr ? this._toBoard(this._ptr.x, this._ptr.y) : null;
         const files = [...(e.clipboardData.files || [])].filter((f) => /^image\//.test(f.type));
-        if (files.length) { e.preventDefault(); this._addFiles(files); return; }
+        if (files.length) { e.preventDefault(); this._addFiles(files, at); return; }
+        if (at) this._dropAt = { x: snap(at.x), y: snap(at.y) };
         const t = e.clipboardData.getData('text/plain').trim();
         if (/^https?:\/\/\S+$/.test(t)) { e.preventDefault(); this._addLink(t); }
         else if (t) { e.preventDefault(); this._addNote({ text: t, edit: false }); }
@@ -849,7 +856,7 @@
           // natural content height = the smallest the card can be dragged to
           const prevMin = card.style.minHeight; card.style.minHeight = '';
           const natural = card.offsetHeight; card.style.minHeight = prevMin;
-          this.gesture = { kind: 'resize', id, start, w: card.offsetWidth, h: card.offsetHeight, natural, free: FREE_H.has(cit && cit.type), inCol: card.classList.contains('yb-incol'), el: card };
+          this.gesture = { kind: 'resize', id, start, w: card.offsetWidth, h: card.offsetHeight, natural, free: FREE_H.has(cit && cit.type), inCol: card.classList.contains('yb-incol'), img: !!cit && (cit.type === 'shot' || cit.type === 'image'), el: card };
         } else {
           if (e.shiftKey || e.ctrlKey || e.metaKey) { this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); }
           else if (!this.sel.has(id)) this.sel = new Set([id]);
@@ -941,6 +948,7 @@
         this._edgePan(e);
         this._renderLines();
       } else if (gst.kind === 'resize') {
+        if (gst.inCol && gst.img) gst.el.style.setProperty('--ciw', clamp(gst.w + dx / this.view.z, 80, 4000) + 'px');
         if (!gst.inCol) gst.el.style.width = clamp(gst.w + dx / this.view.z, 120, gst.el.classList.contains('yb-column') ? 100000 : 1200) + 'px'; // columns widen without limit
         if (gst.free) gst.el.style.minHeight = Math.max(gst.natural, Math.round(gst.h + dy / this.view.z)) + 'px';
         this._renderLines();
@@ -1056,6 +1064,7 @@
       if (gst.kind === 'resize') {
         const patch = { id: gst.id };
         if (!gst.inCol) patch.w = Math.round(parseFloat(gst.el.style.width));
+        else if (gst.img) patch.w = Math.round(parseFloat(gst.el.style.getPropertyValue('--ciw')));
         if (gst.free) { const h = Math.round(parseFloat(gst.el.style.minHeight) || 0); patch.h = h > gst.natural + 2 ? h : null; }
         await this.m.patchItems(this.boardId, [patch]);
         return this.reload();

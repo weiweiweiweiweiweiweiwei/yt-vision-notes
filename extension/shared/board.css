@@ -213,16 +213,15 @@
 .yb-colcount { color: var(--yb-fg2); font-size: 12px; }
 .yb-colhead .yb-rename { width: 100%; text-align: center; font-weight: 700; }
 .yb-incol { box-shadow: none !important; }
-.yb-colbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); align-content: start; gap: 8px; min-height: 56px; }
-/* images and captures sit side by side (widen the column for more per row); every other card spans the full width */
-.yb-colbody > * { grid-column: 1 / -1; }
-.yb-colbody > .yb-shot.yb-incol, .yb-colbody > .yb-image.yb-incol { grid-column: auto; min-width: 0; }
+.yb-colbody { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; min-height: 56px; }
+/* images and captures keep their own width and sit side by side (wrapping when the column is full); other cards span the full width */
+.yb-colbody > * { flex: 0 0 100%; }
+.yb-colbody > .yb-shot.yb-incol, .yb-colbody > .yb-image.yb-incol { flex: 0 0 auto; width: var(--ciw, 240px) !important; max-width: 100%; }
 .yb-item.yb-insl::before, .yb-item.yb-insr::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--yb-accent); z-index: 3; }
 .yb-item.yb-insl::before { left: -6px; }
 .yb-item.yb-insr::after { right: -6px; }
 .yb-colbody.yb-colempty { min-height: 48px; }
 .yb-colbody:has(.yb-colins).yb-colempty::before { display: none; }
-.yb-colbody::before { grid-column: 1 / -1; }
 .yb-item.yb-incol { position: relative !important; left: auto !important; top: auto !important; width: auto !important; flex: none; }
 .yb-column.yb-coldrop { outline: 2px dashed var(--yb-accent); outline-offset: 2px; }
 .yb-colins { height: 4px; margin: -2px 0; border-radius: 2px; background: var(--yb-accent); flex: none; }
