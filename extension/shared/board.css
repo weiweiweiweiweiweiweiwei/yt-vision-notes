@@ -213,10 +213,10 @@
 .yb-colcount { color: var(--yb-fg2); font-size: 12px; }
 .yb-colhead .yb-rename { width: 100%; text-align: center; font-weight: 700; }
 .yb-incol { box-shadow: none !important; }
-.yb-colbody { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; min-height: 56px; }
-/* images and captures keep their own width and sit side by side (wrapping when the column is full); other cards span the full width */
-.yb-colbody > * { flex: 0 0 100%; }
-.yb-colbody > .yb-shot.yb-incol, .yb-colbody > .yb-image.yb-incol { flex: 0 0 auto; width: var(--ciw, 240px) !important; max-width: 100%; }
+.yb-colbody { display: flex; flex-direction: column; gap: 8px; min-height: 56px; }
+/* pictures dropped beside each other share a row that always fills the column; each scales with it, keeping its shape */
+.yb-colrow { display: flex; align-items: flex-start; gap: 8px; }
+.yb-colrow > .yb-item.yb-incol { min-width: 0; }
 .yb-item.yb-insl::before, .yb-item.yb-insr::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--yb-accent); z-index: 3; }
 .yb-item.yb-insl::before { left: -6px; }
 .yb-item.yb-insr::after { right: -6px; }

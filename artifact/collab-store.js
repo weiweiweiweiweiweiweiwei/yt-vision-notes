@@ -85,16 +85,23 @@
         while (this.pending.has(path)) {
           const body = this.pending.get(path);
           this.pending.delete(path);
+          await this._slot();
           try {
             if (body === null) await this.cdb.doc(path).delete();
             else await this.cdb.doc(path).set(body);
           } catch (e) {
-            if (e && e.code === 'unavailable') { await new Promise((r) => setTimeout(r, 600 + Math.random() * 800)); if (!this.pending.has(path)) this.pending.set(path, body); continue; }
+            // a busy moment or too many writes at once: wait a little and write the newest state again
+            if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { await new Promise((r) => setTimeout(r, 800 + Math.random() * 1200)); if (!this.pending.has(path)) this.pending.set(path, body); continue; }
             if (this.onError) this.onError(e);
-          }
+          } finally { this._release(); }
         }
-      } finally { this.writing.delete(path); }
+      } finally { this.writing.delete(path); if (!this.writing.size && this._idle) { const f = this._idle; this._idle = null; f(); } }
     }
+    /** At most 6 writes in flight (a big import would otherwise hit the store's limits). */
+    _slot() { this._busy = this._busy || 0; this._waiters = this._waiters || []; if (this._busy < 6) { this._busy++; return Promise.resolve(); } return new Promise((r) => this._waiters.push(r)); }
+    _release() { const next = this._waiters.shift(); if (next) next(); else this._busy--; }
+    /** Resolves once every queued write has been sent. */
+    flushed() { return this.writing.size ? new Promise((r) => { this._idle = r; }) : Promise.resolve(); }
 
     // ---------- per-viewer conveniences (recent boards) stay in this browser ----------
     async kvGet(k) { try { const v = localStorage.getItem('mln:' + k); return v == null ? undefined : JSON.parse(v); } catch (e) { return undefined; } }

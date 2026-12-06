@@ -117,6 +117,45 @@
     ]);
   }
 
+  // ---------- import a backup exported from the website (⚙ Settings → Export backup) ----------
+  const importInput = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); } });
+  document.body.append(importInput);
+  async function importBackup(file) {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch (e) { return toast('That file is not a 米拉諾筆記 backup'); }
+    if (!data || data.format !== 'milano-notes-backup' || !Array.isArray(data.boards)) return toast('That file is not a 米拉諾筆記 backup');
+    const imgs = Object.entries(data.images || {});
+    let done = 0, failed = 0;
+    setStatus('busy', 'Importing…');
+    try {
+      for (const [key, rec] of imgs) {
+        const i = key.lastIndexOf(':');
+        try { await store._putBlob(key.slice(0, i), key.slice(i + 1), await YVN.dataURLToBlob(rec.data), false, rec.editedAt || 0); }
+        catch (e) { failed++; console.warn(e); }
+        done++;
+        if (done % 3 === 0 || done === imgs.length) setStatus('busy', `Importing pictures ${done}/${imgs.length}`);
+      }
+      let n = 0;
+      for (const b of data.boards) {
+        if (!b || typeof b.id !== 'string' || !/^[\w-]+$/.test(b.id)) continue;
+        const items = (Array.isArray(b.items) ? b.items : []).filter((it) => it && typeof it.id === 'string' && /^[\w-]+$/.test(it.id));
+        await store._update(b.id, (cur) => {
+          if (!cur) return { ...b, items };
+          // already here (Home, or an earlier import): keep its title / colour, add or refresh the imported cards
+          const byId = new Map(cur.items.map((it) => [it.id, it]));
+          for (const it of items) byId.set(it.id, it);
+          return { ...cur, items: [...byId.values()], updatedAt: Date.now() };
+        });
+        n++;
+        setStatus('busy', `Importing boards ${n}/${data.boards.length}`);
+      }
+      await store.flushed();
+      toast(`Imported ${n} boards and ${imgs.length - failed} pictures` + (failed ? ` (${failed} could not be uploaded)` : ''));
+    } catch (e) { console.error(e); toast('Import stopped: ' + (e.message || e.code || e)); }
+    setStatus('ok', 'Live', 'Shared: everyone with access sees changes as they happen');
+    view.open(YVN.HOME);
+  }
+
   // ---------- board API over the store (shared database, or this browser if the database is unavailable) ----------
   let store = null, user = null;
   const urlCache = new Map();
@@ -185,7 +224,9 @@
       mode: 'web',
       seek,
       toast,
-      headerExtras: [el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status],
+      headerExtras: [
+        el('button', { class: 'yb-hbtn', title: 'Import a backup exported from the 米拉諾筆記 website (⚙ Settings → Export backup)', onclick: () => importInput.click() }, 'Import'),
+        el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status],
       onNavigate: (id) => {
         const want = id === YVN.HOME ? '#/' : `#/b/${encodeURIComponent(id)}`;
         if (location.hash !== want && !(id === YVN.HOME && !location.hash)) { ignoreHash = true; try { location.hash = want; } catch (e) { /* ignore */ } }

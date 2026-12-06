@@ -227,6 +227,39 @@
     ]);
   }
 
+  // ---------- backup: every board + its pictures in one .json (to import into the shared Claude artifact) ----------
+  async function exportBackup() {
+    toast('Preparing backup…');
+    try {
+      if (tokenValid()) await sync(false);
+      const boards = [];
+      const images = {};
+      let skipped = 0;
+      for (const b of await store.listBoards()) {
+        const items = b.items.filter((it) => !it.deleted && !it.purge && !it.purged).map((it) => { const c = strip(it); delete c.removedFiles; return c; });
+        boards.push({ ...strip(b), items });
+        for (const it of items) {
+          const media = it.image || it.file;
+          if (!media) continue;
+          for (const which of it.image && media.edits ? ['orig', 'edit'] : ['orig']) {
+            const blob = await store.getImageBlob(media, which, driveOrNull());
+            if (!blob) continue;
+            if (blob.size > 20 * 1024 * 1024) { skipped++; continue; }
+            images[media.id + ':' + which] = { data: await YVN.blobToDataURL(blob), editedAt: which === 'edit' ? media.editedAt || 0 : 0 };
+          }
+        }
+      }
+      const json = JSON.stringify({ format: 'milano-notes-backup', version: 1, exportedAt: Date.now(), boards, images });
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      a.download = `milano-notes-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(`Backup ready: ${boards.length} boards, ${Object.keys(images).length} pictures/files` + (skipped ? ` (${skipped} files over 20 MB left out)` : ''));
+    } catch (e) { console.error(e); toast('Backup failed: ' + (e.message || e)); }
+  }
+
   // ---------- settings ----------
   function openSettings() {
     const dlg = $('#dlg');
@@ -243,6 +276,9 @@
         el('h3', {}, 'Google OAuth Client ID（Web application）'),
         cid,
         el('p', { class: 'muted' }, 'Stored only in this browser. ' + (tokenValid() ? 'Currently signed in.' : '')),
+        el('h3', {}, 'Backup'),
+        el('p', { class: 'muted' }, 'All boards and pictures in one file. Import it into the shared Claude artifact (Import button) to work on your notes together. Sign in and sync first so pictures from other devices are included.'),
+        el('div', { class: 'actions', style: 'justify-content:flex-start;margin-top:8px' }, el('button', { class: 'btn', onclick: exportBackup }, 'Export backup (.json)')),
         el('h3', {}, 'How to use'),
         el('ul', { class: 'help' },
           el('li', {}, 'Wheel, middle-button drag or Space + drag: pan the board; Ctrl + wheel: zoom'),

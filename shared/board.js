@@ -464,6 +464,7 @@
         e.style.left = it.x + 'px'; e.style.top = it.y + 'px';
         e.style.width = ((FIXED.has(it.type) ? 0 : it.w) || YVN.CARD_W[it.type] || 240) + 'px';
         e.style.minHeight = FREE_H.has(it.type) && it.h ? it.h + 'px' : '';
+        e.style.flex = '';
       }
       // layers: free cards stack by their zi (default: creation time, so new cards land on top)
       this._stackable().forEach((it, k) => { const e = this.els.get(it.id); if (e) e.style.zIndex = k + 1; });
@@ -473,16 +474,31 @@
         const body = ce && ce.querySelector('.yb-colbody');
         if (!body) continue;
         const list = (kids.get(cid) || []).sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || (a.createdAt || 0) - (b.createdAt || 0));
+        // Images that were dropped beside each other share a row (same `row` id): the row always fills the column's
+        // width and its pictures scale together, each as wide as its aspect ratio asks (so they end up the same height).
+        const rows = new Map([...body.querySelectorAll(':scope > .yb-colrow')].map((r) => [r.dataset.row, r]));
+        const used = new Set();
+        let prevRow = null, curKey = null;
         for (const k of list) {
           const e = this.els.get(k.id);
           if (!e || e.classList.contains('yb-dragging')) continue;
           e.classList.add('yb-incol');
           e.style.left = ''; e.style.top = ''; e.style.width = ''; e.style.zIndex = '';
-          // images keep their own width inside a column (drag the corner to resize), so a wide column fits more side by side
-          if (k.type === 'shot' || k.type === 'image') e.style.setProperty('--ciw', (k.w || YVN.CARD_W[k.type]) + 'px');
           e.style.minHeight = FREE_H.has(k.type) && k.h ? k.h + 'px' : '';
-          body.appendChild(e);
+          const isImg = (k.type === 'shot' || k.type === 'image') && k.row;
+          if (!isImg) { e.style.flex = ''; body.appendChild(e); prevRow = null; continue; }
+          const im = k.image || {};
+          e.style.flex = `${im.w && im.h ? (im.w / im.h).toFixed(4) : 1.7778} 1 0px`;
+          // a row id that shows up again after other cards starts a second row
+          if (prevRow !== k.row) curKey = used.has(k.row) ? k.row + '#' + k.id : k.row;
+          const key = curKey;
+          let r = rows.get(key);
+          if (!r) { r = el('div', { class: 'yb-colrow', dataset: { row: key } }); rows.set(key, r); }
+          if (!used.has(key)) { used.add(key); body.appendChild(r); }
+          r.appendChild(e);
+          prevRow = k.row;
         }
+        for (const [key, r] of rows) if (!used.has(key) || !r.querySelector('.yb-item')) r.remove();
         body.classList.toggle('yb-colempty', !list.length);
         const cnt = ce.querySelector('.yb-colcount');
         if (cnt) cnt.textContent = `${list.length} ${list.length === 1 ? 'card' : 'cards'}`;
@@ -856,7 +872,7 @@
           // natural content height = the smallest the card can be dragged to
           const prevMin = card.style.minHeight; card.style.minHeight = '';
           const natural = card.offsetHeight; card.style.minHeight = prevMin;
-          this.gesture = { kind: 'resize', id, start, w: card.offsetWidth, h: card.offsetHeight, natural, free: FREE_H.has(cit && cit.type), inCol: card.classList.contains('yb-incol'), img: !!cit && (cit.type === 'shot' || cit.type === 'image'), el: card };
+          this.gesture = { kind: 'resize', id, start, w: card.offsetWidth, h: card.offsetHeight, natural, free: FREE_H.has(cit && cit.type), inCol: card.classList.contains('yb-incol'), el: card };
         } else {
           if (e.shiftKey || e.ctrlKey || e.metaKey) { this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); }
           else if (!this.sel.has(id)) this.sel = new Set([id]);
@@ -948,7 +964,6 @@
         this._edgePan(e);
         this._renderLines();
       } else if (gst.kind === 'resize') {
-        if (gst.inCol && gst.img) gst.el.style.setProperty('--ciw', clamp(gst.w + dx / this.view.z, 80, 4000) + 'px');
         if (!gst.inCol) gst.el.style.width = clamp(gst.w + dx / this.view.z, 120, gst.el.classList.contains('yb-column') ? 100000 : 1200) + 'px'; // columns widen without limit
         if (gst.free) gst.el.style.minHeight = Math.max(gst.natural, Math.round(gst.h + dy / this.view.z)) + 'px';
         this._renderLines();
@@ -1064,7 +1079,6 @@
       if (gst.kind === 'resize') {
         const patch = { id: gst.id };
         if (!gst.inCol) patch.w = Math.round(parseFloat(gst.el.style.width));
-        else if (gst.img) patch.w = Math.round(parseFloat(gst.el.style.getPropertyValue('--ciw')));
         if (gst.free) { const h = Math.round(parseFloat(gst.el.style.minHeight) || 0); patch.h = h > gst.natural + 2 ? h : null; }
         await this.m.patchItems(this.boardId, [patch]);
         return this.reload();
@@ -1097,14 +1111,21 @@
             .sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || (a.createdAt || 0) - (b.createdAt || 0)).map((i) => i.id);
           const dragged = ids.slice().sort((a, b) => gst.orig.get(a).y - gst.orig.get(b).y || gst.orig.get(a).x - gst.orig.get(b).x);
           existing.splice(colDrop.index, 0, ...dragged);
-          await this.m.patchItems(this.boardId, existing.map((id, i) => ({ id, col: cid, ord: i })));
+          const byId = (id) => this.board.items.find((i) => i.id === id) || {};
+          const isImg = (id) => ['shot', 'image'].includes(byId(id).type);
+          const patches = existing.map((id, i) => ({ id, col: cid, ord: i }));
+          for (const p of patches) {
+            if (dragged.includes(p.id)) p.row = colDrop.row && isImg(p.id) ? colDrop.row : null; // beside a picture: join its row
+            else if (colDrop.row && p.id === colDrop.target && byId(p.id).row !== colDrop.row) p.row = colDrop.row;
+          }
+          await this.m.patchItems(this.boardId, patches);
           return this.reload();
         }
         const ddx = (e.clientX - gst.start.x) / this.view.z, ddy = (e.clientY - gst.start.y) / this.view.z;
         const patches = ids.map((id) => {
           const c = this.els.get(id), o = gst.orig.get(id);
           const pch = { id, x: snap(parseFloat(c.style.left)), y: snap(parseFloat(c.style.top)) };
-          if (o.inCol) pch.col = null;
+          if (o.inCol) { pch.col = null; pch.row = null; }
           return pch;
         });
         // free (unattached) line ends that were selected move along
@@ -1331,7 +1352,7 @@
         if (it.type === 'color') entries.push({ label: 'Edit color', icon: 'swatch', run: () => this.startEdit(it.id) });
         if (this._inCol(it)) entries.push({ label: 'Take out of column', icon: 'column', run: async () => {
           const r = this._rectOf(it);
-          await this.m.patchItems(this.boardId, [{ id: it.id, col: null, x: snap(r.x + r.w + 40), y: snap(r.y) }]);
+          await this.m.patchItems(this.boardId, [{ id: it.id, col: null, row: null, x: snap(r.x + r.w + 40), y: snap(r.y) }]);
           this.reload();
         } });
         if (it.type !== 'line') entries.push({ label: 'Draw line from this card', icon: 'line', run: () => this._startLineFrom(it.id) });
@@ -2159,22 +2180,28 @@
       if (gst.colDrop && gst.colDrop.col !== col) gst.colDrop.col.classList.remove('yb-coldrop');
       if (!col) { gst.colDrop = null; this.colIns.remove(); return; }
       const body = col.querySelector('.yb-colbody');
-      const kids = [...body.children].filter((k) => k.classList.contains('yb-item') && !k.classList.contains('yb-dragging'));
+      const kids = [...body.querySelectorAll('.yb-item')].filter((k) => !k.classList.contains('yb-dragging'));
+      const item = (k) => k && this.board.items.find((i) => i.id === k.dataset.id);
       const isImg = (k) => k && (k.classList.contains('yb-shot') || k.classList.contains('yb-image'));
-      // images sit side by side in rows: the drop index depends on x as well as y
-      let index = kids.findIndex((k) => {
-        const r = k.getBoundingClientRect();
-        if (clientY < r.top) return true;
-        if (clientY > r.bottom) return false;
-        return isImg(k) && clientX != null ? clientX < r.left + r.width / 2 : clientY < r.top + r.height / 2;
-      });
-      if (index < 0) index = kids.length;
-      const next = kids[index], prev = kids[index - 1];
-      if (isImg(next)) { this.colIns.remove(); next.classList.add('yb-insl'); }
-      else if (isImg(prev)) { this.colIns.remove(); prev.classList.add('yb-insr'); }
-      else if (next) body.insertBefore(this.colIns, next); else body.appendChild(this.colIns);
+      const draggingImgs = [...gst.orig.keys()].every((id) => ['shot', 'image'].includes((this.board.items.find((i) => i.id === id) || {}).type));
       col.classList.add('yb-coldrop');
-      gst.colDrop = { col, index };
+      // dropping pictures onto the left / right half of a picture puts them beside it, in the same row
+      const over = clientX != null && kids.find((k) => { const r = k.getBoundingClientRect(); return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom; });
+      if (draggingImgs && isImg(over)) {
+        const r = over.getBoundingClientRect(), before = clientX < r.left + r.width / 2;
+        this.colIns.remove();
+        over.classList.add(before ? 'yb-insl' : 'yb-insr');
+        const it = item(over);
+        gst.colDrop = { col, index: kids.indexOf(over) + (before ? 0 : 1), row: (it && it.row) || over.dataset.id, target: over.dataset.id };
+        return;
+      }
+      // otherwise between cards (a whole row of pictures counts as one card)
+      const unit = (k) => (k.parentElement && k.parentElement.classList.contains('yb-colrow') ? k.parentElement : k);
+      const units = [...new Set(kids.map(unit))];
+      const u = units.find((x) => { const r = x.getBoundingClientRect(); return clientY < r.top + r.height / 2; });
+      const index = u ? kids.indexOf(u.classList.contains('yb-colrow') ? kids.find((k) => unit(k) === u) : u) : kids.length;
+      if (u) body.insertBefore(this.colIns, u); else body.appendChild(this.colIns);
+      gst.colDrop = { col, index, row: null };
     }
 
     // ---------- simple editors shared by heading / video / map ----------
