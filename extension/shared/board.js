@@ -74,6 +74,8 @@
     ai: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+    fwd: '<rect x="9" y="3" width="12" height="12" rx="2" fill="currentColor" fill-opacity=".25"/><path d="M15 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h4"/>',
+    back: '<rect x="3" y="9" width="12" height="12" rx="2"/><path d="M9 9V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4" stroke-dasharray="2.5 2"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     tidy: '<path d="M3 4h18"/><rect x="3" y="7" width="5" height="10" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="7" width="5" height="7" rx="1"/>',
     node: '<rect x="5" y="6" width="14" height="12" rx="2"/><path d="M5 14h14M2 10l2 2-2 2M20 10h2v4h-2"/>',
@@ -196,6 +198,9 @@
       } }, icon('more', 20), el('span', {}, 'More'));
       const toolbar = el('div', { class: 'yb-tools', role: 'toolbar', 'aria-label': 'Tools', 'aria-orientation': 'vertical' },
         MAIN.map((k) => btn(k)), el('hr', { class: 'yb-tsep' }), moreBtn, el('span', { class: 'yb-tspace' }),
+        this.fwdBtn = el('button', { class: 'yb-tool yb-layerbtn', title: 'Bring forward one layer (Ctrl+]): select a card first', disabled: true, onclick: () => this.restack(1) }, icon('fwd', 20), el('span', {}, 'Forward')),
+        this.backBtn = el('button', { class: 'yb-tool yb-layerbtn', title: 'Send backward one layer (Ctrl+[): select a card first', disabled: true, onclick: () => this.restack(-1) }, icon('back', 20), el('span', {}, 'Backward')),
+        el('hr', { class: 'yb-tsep' }),
         el('button', { class: 'yb-tool yb-trashbtn', title: 'Trash', onclick: () => this.openTrash() }, icon('trash', 20), el('span', {}, 'Trash')));
       r.append(this.head, el('div', { class: 'yb-body' }, toolbar, this.vp), this.flyout);
       this.drawBar = this._buildDrawBar();
@@ -460,6 +465,8 @@
         e.style.width = ((FIXED.has(it.type) ? 0 : it.w) || YVN.CARD_W[it.type] || 240) + 'px';
         e.style.minHeight = FREE_H.has(it.type) && it.h ? it.h + 'px' : '';
       }
+      // layers: free cards stack by their zi (default: creation time, so new cards land on top)
+      this._stackable().forEach((it, k) => { const e = this.els.get(it.id); if (e) e.style.zIndex = k + 1; });
       // cards stacked inside columns, in column order
       for (const cid of this._colIds) {
         const ce = this.els.get(cid);
@@ -470,7 +477,7 @@
           const e = this.els.get(k.id);
           if (!e || e.classList.contains('yb-dragging')) continue;
           e.classList.add('yb-incol');
-          e.style.left = ''; e.style.top = ''; e.style.width = '';
+          e.style.left = ''; e.style.top = ''; e.style.width = ''; e.style.zIndex = '';
           e.style.minHeight = FREE_H.has(k.type) && k.h ? k.h + 'px' : '';
           body.appendChild(e);
         }
@@ -489,6 +496,7 @@
     }
     _paintSel() {
       for (const [id, e] of this.els) e.classList.toggle('yb-sel', this.sel.has(id));
+      if (this.fwdBtn) this.fwdBtn.disabled = this.backBtn.disabled = !this._stackable().some((i) => this.sel.has(i.id));
       this._renderLines();
     }
 
@@ -929,11 +937,11 @@
         // drop into a column (columns cannot be nested)
         const draggingColumn = [...gst.orig.keys()].some((id) => (this.board.items.find((i) => i.id === id) || {}).type === 'column');
         const col = !tid && !draggingColumn && under ? under.closest('.yb-column') : null;
-        this._colDropAt(gst, col && !gst.orig.has(col.dataset.id) ? col : null, e.clientY);
+        this._colDropAt(gst, col && !gst.orig.has(col.dataset.id) ? col : null, e.clientY, e.clientX);
         this._edgePan(e);
         this._renderLines();
       } else if (gst.kind === 'resize') {
-        if (!gst.inCol) gst.el.style.width = clamp(gst.w + dx / this.view.z, 120, 1200) + 'px';
+        if (!gst.inCol) gst.el.style.width = clamp(gst.w + dx / this.view.z, 120, gst.el.classList.contains('yb-column') ? 100000 : 1200) + 'px'; // columns widen without limit
         if (gst.free) gst.el.style.minHeight = Math.max(gst.natural, Math.round(gst.h + dy / this.view.z)) + 'px';
         this._renderLines();
       } else if (gst.kind === 'marquee') {
@@ -1078,7 +1086,7 @@
           const cid = colDrop.col.dataset.id;
           const existing = YVN.liveItems(this.board).filter((i) => i.col === cid && !gst.orig.has(i.id))
             .sort((a, b) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || (a.createdAt || 0) - (b.createdAt || 0)).map((i) => i.id);
-          const dragged = ids.slice().sort((a, b) => gst.orig.get(a).y - gst.orig.get(b).y);
+          const dragged = ids.slice().sort((a, b) => gst.orig.get(a).y - gst.orig.get(b).y || gst.orig.get(a).x - gst.orig.get(b).x);
           existing.splice(colDrop.index, 0, ...dragged);
           await this.m.patchItems(this.boardId, existing.map((id, i) => ({ id, col: cid, ord: i })));
           return this.reload();
@@ -1241,6 +1249,7 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); this.toggleSearch(true); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); this.redo(); return; }
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'BracketRight' || e.code === 'BracketLeft') && this.sel.size) { e.preventDefault(); this.restack(e.code === 'BracketRight' ? 1 : -1); return; }
       if (e.key === 'Enter' && this.sel.size === 1) {
         const it = this.board.items.find((i) => i.id === [...this.sel][0]);
         if (it && it.type === 'board') this.open(it.boardId);
@@ -1300,7 +1309,7 @@
       };
       if (!multi && it.type === 'column') {
         // columns: only what's needed (rename by double-clicking the title, delete with the Delete key)
-        return this._menuAt(anchor, [lockEntry, { label: 'Draw line from this card', icon: 'line', run: () => this._startLineFrom(it.id) }, colorEntry, { sep: true }, ...this._nodeModeEntries(it), { sep: true }, delEntry]);
+        return this._menuAt(anchor, [lockEntry, { label: 'Bring forward', icon: 'fwd', run: () => this.restack(1) }, { label: 'Send backward', icon: 'back', run: () => this.restack(-1) }, { label: 'Draw line from this card', icon: 'line', run: () => this._startLineFrom(it.id) }, colorEntry, { sep: true }, ...this._nodeModeEntries(it), { sep: true }, delEntry]);
       }
       if (!multi) {
         if (it.type === 'board') entries.push({ label: 'Open', icon: 'board', run: () => this.open(it.boardId) }, { label: 'Rename', icon: 'heading', run: () => this._renameCard(it) });
@@ -1320,6 +1329,7 @@
       }
       const boardsHere = YVN.liveItems(this.board).filter((x) => x.type === 'board' && !ids.includes(x.id));
       if (boardsHere.length) entries.push({ label: 'Move to board…', icon: 'board', run: () => this._menuAt(anchor, boardsHere.map((b) => ({ label: this._title(b.boardId), icon: 'board', run: () => this._moveInto(ids, b.boardId) }))) });
+      if (this._stackable().some((i) => this.sel.has(i.id))) entries.push({ sep: true }, { label: 'Bring forward', icon: 'fwd', run: () => this.restack(1) }, { label: 'Send backward', icon: 'back', run: () => this.restack(-1) });
       entries.push({ sep: true }, lockEntry, colorEntry, { sep: true }, delEntry);
       this._menuAt(anchor, entries);
     }
@@ -2064,6 +2074,48 @@
       });
     }
 
+    // ---------- layers ----------
+    /** Free cards (not lines, not inside a column) from the bottom layer to the top. */
+    _stackable() {
+      const key = (i) => (i.zi != null ? i.zi : i.createdAt || 0);
+      return YVN.liveItems(this.board || { items: [] }).filter((i) => i.type !== 'line' && i.type !== 'ink' && !this._inCol(i))
+        .map((it, k) => ({ it, k })).sort((a, b) => key(a.it) - key(b.it) || a.k - b.k).map((o) => o.it);
+    }
+    /** Move the selected cards one layer up (dir 1) or down (dir -1): past the next card they overlap. */
+    async restack(dir) {
+      const order = this._stackable();
+      const key = (i) => (i.zi != null ? i.zi : i.createdAt || 0);
+      const picked = order.filter((i) => this.sel.has(i.id));
+      if (!picked.length) return this.toast('Select a card first');
+      const box = (i) => { const e = this.els.get(i.id); return e ? { x: i.x, y: i.y, w: e.offsetWidth, h: e.offsetHeight } : { x: i.x, y: i.y, w: 0, h: 0 }; };
+      const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      // work on a list of [item, key] so several selected cards move consistently
+      const list = order.map((i) => ({ i, z: key(i) }));
+      const patches = new Map();
+      const seq = dir > 0 ? picked.slice().reverse() : picked;
+      let moved = false;
+      for (const it of seq) {
+        const pos = list.findIndex((o) => o.i === it), me = box(it);
+        let j = pos + dir;
+        while (j >= 0 && j < list.length && (this.sel.has(list[j].i.id) || !over(me, box(list[j].i)))) j += dir;
+        if (j < 0 || j >= list.length) {
+          // nothing it overlaps in that direction: go all the way to the top / bottom
+          j = dir > 0 ? list.length - 1 : 0;
+          if (j === pos) continue;
+        }
+        const after = list[j + (dir > 0 ? 1 : -1)];
+        const z = after ? (list[j].z + after.z) / 2 : list[j].z + dir * 1000;
+        const [o] = list.splice(pos, 1);
+        o.z = z;
+        const at = list.findIndex((y) => y.z > z);
+        list.splice(at < 0 ? list.length : at, 0, o);
+        patches.set(it.id, z); moved = true;
+      }
+      if (!moved) return this.toast(dir > 0 ? 'Already on the top layer' : 'Already on the bottom layer');
+      await this.m.patchItems(this.boardId, [...patches].map(([id, zi]) => ({ id, zi })));
+      this.reload();
+    }
+
     // ---------- columns ----------
     async _addColumn() {
       const p = this._slot(YVN.CARD_W.column, 200);
@@ -2092,15 +2144,26 @@
       inp.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
     /** Show where dragged cards will land inside a column. */
-    _colDropAt(gst, col, clientY) {
+    _colDropAt(gst, col, clientY, clientX) {
       if (!this.colIns) this.colIns = el('div', { class: 'yb-colins' });
+      for (const m of this.layer.querySelectorAll('.yb-insl, .yb-insr')) m.classList.remove('yb-insl', 'yb-insr');
       if (gst.colDrop && gst.colDrop.col !== col) gst.colDrop.col.classList.remove('yb-coldrop');
       if (!col) { gst.colDrop = null; this.colIns.remove(); return; }
       const body = col.querySelector('.yb-colbody');
       const kids = [...body.children].filter((k) => k.classList.contains('yb-item') && !k.classList.contains('yb-dragging'));
-      let index = kids.findIndex((k) => { const r = k.getBoundingClientRect(); return clientY < r.top + r.height / 2; });
+      const isImg = (k) => k && (k.classList.contains('yb-shot') || k.classList.contains('yb-image'));
+      // images sit side by side in rows: the drop index depends on x as well as y
+      let index = kids.findIndex((k) => {
+        const r = k.getBoundingClientRect();
+        if (clientY < r.top) return true;
+        if (clientY > r.bottom) return false;
+        return isImg(k) && clientX != null ? clientX < r.left + r.width / 2 : clientY < r.top + r.height / 2;
+      });
       if (index < 0) index = kids.length;
-      if (kids[index]) body.insertBefore(this.colIns, kids[index]); else body.appendChild(this.colIns);
+      const next = kids[index], prev = kids[index - 1];
+      if (isImg(next)) { this.colIns.remove(); next.classList.add('yb-insl'); }
+      else if (isImg(prev)) { this.colIns.remove(); prev.classList.add('yb-insr'); }
+      else if (next) body.insertBefore(this.colIns, next); else body.appendChild(this.colIns);
       col.classList.add('yb-coldrop');
       gst.colDrop = { col, index };
     }

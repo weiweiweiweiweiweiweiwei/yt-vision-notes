@@ -60,8 +60,9 @@
   border: 1px solid var(--yb-line); user-select: none; -webkit-user-select: none; cursor: grab;
 }
 .yb-item.yb-sel { outline: 2px solid var(--yb-accent); outline-offset: 1px; }
-.yb-item.yb-dragging { z-index: 10; cursor: grabbing; pointer-events: none; opacity: .92; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
-.yb-item.yb-editing { cursor: auto; z-index: 9; }
+.yb-item.yb-dragging { z-index: 100000 !important; cursor: grabbing; pointer-events: none; opacity: .92; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.yb-item.yb-editing { cursor: auto; z-index: 99999 !important; }
+.yb-tool:disabled { opacity: .35; cursor: default; }
 .yb-item.yb-flash { animation: yb-flash 1s ease-out; }
 @keyframes yb-flash { 0% { box-shadow: 0 0 0 4px #f5a524; } 100% { box-shadow: var(--yb-shadow); } }
 .yb-cbar { height: 4px; border-radius: 6px 6px 0 0; margin: -1px -1px 0; }
@@ -212,9 +213,16 @@
 .yb-colcount { color: var(--yb-fg2); font-size: 12px; }
 .yb-colhead .yb-rename { width: 100%; text-align: center; font-weight: 700; }
 .yb-incol { box-shadow: none !important; }
-.yb-colbody { display: flex; flex-direction: column; gap: 8px; min-height: 56px; }
+.yb-colbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); align-content: start; gap: 8px; min-height: 56px; }
+/* images and captures sit side by side (widen the column for more per row); every other card spans the full width */
+.yb-colbody > * { grid-column: 1 / -1; }
+.yb-colbody > .yb-shot.yb-incol, .yb-colbody > .yb-image.yb-incol { grid-column: auto; min-width: 0; }
+.yb-item.yb-insl::before, .yb-item.yb-insr::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--yb-accent); z-index: 3; }
+.yb-item.yb-insl::before { left: -6px; }
+.yb-item.yb-insr::after { right: -6px; }
 .yb-colbody.yb-colempty { min-height: 48px; }
 .yb-colbody:has(.yb-colins).yb-colempty::before { display: none; }
+.yb-colbody::before { grid-column: 1 / -1; }
 .yb-item.yb-incol { position: relative !important; left: auto !important; top: auto !important; width: auto !important; flex: none; }
 .yb-column.yb-coldrop { outline: 2px dashed var(--yb-accent); outline-offset: 2px; }
 .yb-colins { height: 4px; margin: -2px 0; border-radius: 2px; background: var(--yb-accent); flex: none; }
