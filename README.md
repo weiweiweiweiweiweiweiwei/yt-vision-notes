@@ -79,6 +79,15 @@ YouTube 沉浸式截圖筆記：**Chrome 擴充功能**（在 YouTube 旁邊直�
 
 ---
 
+## Claude Artifact 版（分享連結、多人共同編輯）
+
+`artifact/` 是同一套白板的 Claude Artifact 版本，資料存在 Artifact 的共用資料庫（每個 Board 一份、每張卡片一份文件，多人同時編輯同一個 Board 不會互相覆蓋），圖片存成 Artifact 的 assets，改動即時同步給所有開著頁面的人。
+
+- 分享：在 claude.ai 打開 Artifact → Share。要讓對方能編輯，給 **Contributor**（或 Editor）權限；Viewer / Commenter 只能看。
+- 和網站版、擴充功能的資料是分開的（不連 Google 雲端硬碟）。
+- 限制：其他網站無法內嵌（YouTube 時間碼改成「Open on YouTube」連結、連結卡片沒有預覽縮圖）；下載與匯出會先跳出確認。
+- 本機測試：`.claude/launch.json` 的 `artifact`（port 4174），開 `dev-mock.html` 會用瀏覽器內的模擬資料庫（可開兩個分頁測同步）。`node scripts/build.mjs` 也會同步 `shared/` 到 `artifact/shared`。
+
 ## 安裝步驟
 
 ### 1. 載入擴充功能（先做，因為需要它的 ID）

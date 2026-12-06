@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "serve", "docs", "-l", "4173"], "port": 4173 }
+    { "name": "web", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "serve", "docs", "-l", "4173"], "port": 4173 },
+    { "name": "artifact", "runtimeExecutable": "npx", "runtimeArgs": ["--yes", "serve", "artifact", "-l", "4174"], "port": 4174 }
   ]
 }
