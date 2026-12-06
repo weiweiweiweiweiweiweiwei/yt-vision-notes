@@ -1,0 +1,52 @@
+{
+  "takenAt": "2026-12-06",
+  "boards": [
+    { "id": "home", "data": { "color": "#3e63dd", "createdAt": 1796546799188, "deleted": false, "id": "home", "metaUpdatedAt": 0, "parentId": null, "schemaVersion": 2, "title": "Home", "updatedAt": 1796557489211 } }
+  ],
+  "items": [
+    { "id": "home~i_mxbjf0d663bi3o", "data": { "createdAt": 1796543168154, "deleted": false, "h": 286, "id": "i_mxbjf0d663bi3o", "nmode": true, "nport": "v", "title": "返回按鈕", "type": "column", "updatedAt": 1796556148315, "w": 342, "x": 80, "y": 420 } },
+    { "id": "home~i_mxbilspzbcu4zn", "data": { "col": "i_mxbjf0d663bi3o", "comments": [], "createdAt": 1796541805223, "deleted": false, "id": "i_mxbilspzbcu4zn", "ord": 0, "row": null, "text": "現在「詞綴重鑄、分解」的頁面少了「返回」背包的按鈕", "type": "note", "updatedAt": 1796555982671, "w": 260, "x": 530, "y": 940 } },
+
+    { "id": "home~i_mxbr2xebdajrfq", "data": { "createdAt": 1796556041363, "deleted": false, "id": "i_mxbr2xebdajrfq", "nmode": true, "nport": "v", "title": "少ㄌ按鈕", "type": "column", "updatedAt": 1796556145581, "w": 300, "x": 490, "y": 420 } },
+    { "id": "home~i_mxbr1p6tv4bbef", "data": { "col": "i_mxbr2xebdajrfq", "createdAt": 1796555984069, "deleted": false, "id": "i_mxbr1p6tv4bbef", "image": { "editedAt": 1796556025908, "editedFileId": null, "edits": { "crop": null, "shapes": [] }, "fileId": null, "h": 2118, "id": "img_mxbr1p6l150ge7", "w": 2400 }, "ord": 0, "row": null, "text": "", "type": "image", "updatedAt": 1796556105631, "w": 240, "x": 840, "y": 810 } },
+    { "id": "home~i_mxbr46m1gx1b38", "data": { "col": "i_mxbr2xebdajrfq", "comments": [], "createdAt": 1796556099961, "deleted": false, "id": "i_mxbr46m1gx1b38", "ord": 1, "row": null, "text": "按(Y)裝備中的武器，沒有\"詞綴重鑄\"按鈕", "type": "note", "updatedAt": 1796556105631, "w": 260, "x": 610, "y": 790 } },
+
+    { "id": "home~i_mxbojiu5cnybbj", "data": { "collapsed": false, "createdAt": 1796551776797, "deleted": false, "h": 287, "id": "i_mxbojiu5cnybbj", "nmode": true, "nport": "v", "title": "傳送券", "type": "column", "updatedAt": 1796555375992, "w": 286, "x": 840, "y": 420 } },
+    { "id": "home~i_mxbojwmnbjki66", "data": { "col": "i_mxbojiu5cnybbj", "comments": [], "createdAt": 1796551794671, "deleted": false, "id": "i_mxbojwmnbjki66", "ord": 0, "row": null, "text": "出發去地圖很遠的地方，可以用「傳送券」，但想要回家，「回城券」居然藥用寶石買 XD", "type": "note", "updatedAt": 1796554160248, "w": 260, "x": 900, "y": 690 } },
+
+    { "id": "home~i_mxbjehdxo6mpbe", "data": { "createdAt": 1796543143557, "deleted": false, "h": 302, "id": "i_mxbjehdxo6mpbe", "nmode": true, "nport": "v", "title": "裝備預設集", "type": "column", "updatedAt": 1796555387138, "w": 293, "x": 1210, "y": 430 } },
+    { "id": "home~i_mxbi504o42x3cf", "data": { "col": "i_mxbjehdxo6mpbe", "comments": [], "createdAt": 1796541021672, "deleted": false, "id": "i_mxbi504o42x3cf", "ord": 1, "text": "設置一個「裝備預設集」，因為不同職業(物理、魔法輸出)，會需要不同的裝備。而且有時要刷小怪、有時要屠王，也會需要更換裝備。", "type": "note", "updatedAt": 1796549585675, "w": 260, "x": 660, "y": 1710 } },
+    { "id": "home~i_mxbisrfv5viv45", "data": { "col": "i_mxbjehdxo6mpbe", "comments": [], "createdAt": 1796542130155, "deleted": false, "id": "i_mxbisrfv5viv45", "ord": 2, "text": "或者 自己可以重新給裝備取名字，或是在裝備底下「新增備註」。這樣就可以快速辨識，這件裝備是for：\n\n- 物理傷害、刷小怪\n- 物理、打頭目\n- 魔法傷害、小怪\n- 魔法、頭目", "type": "note", "updatedAt": 1796557418390, "w": 260, "x": 170, "y": 940 } },
+
+    { "id": "home~i_mxbn9pk56rtqqz", "data": { "createdAt": 1796549639333, "deleted": false, "id": "i_mxbn9pk56rtqqz", "nmode": true, "nport": "v", "title": "裝備強度", "type": "column", "updatedAt": 1796555388780, "w": 300, "x": 1580, "y": 410 } },
+    { "id": "home~i_mxbj55gund0gol", "data": { "col": "i_mxbn9pk56rtqqz", "createdAt": 1796542708206, "deleted": false, "id": "i_mxbj55gund0gol", "image": { "editedAt": 1796542790996, "edits": { "crop": null, "shapes": [] }, "h": 1020, "id": "img_mxbj55gsbjbrue", "w": 521 }, "ord": 0, "row": "i_mxbj55gund0gol", "text": "", "type": "image", "updatedAt": 1796555381752, "w": 162, "x": 1640, "y": 840 } },
+    { "id": "home~i_mxbj10u8qo77sv", "data": { "col": "i_mxbn9pk56rtqqz", "createdAt": 1796542515584, "deleted": false, "id": "i_mxbj10u8qo77sv", "image": { "editedAt": 1796542759522, "edits": { "crop": null, "shapes": [] }, "h": 1013, "id": "img_mxbj10u6i1eucs", "w": 505 }, "ord": 1, "row": "i_mxbj55gund0gol", "text": "", "type": "image", "updatedAt": 1796555379759, "w": 153, "x": 1820, "y": 850 } },
+    { "id": "home~i_mxbpe4j6ouomw2", "data": { "col": "i_mxbn9pk56rtqqz", "createdAt": 1796553204594, "deleted": false, "id": "i_mxbpe4j6ouomw2", "image": { "editedAt": null, "editedFileId": null, "edits": null, "fileId": null, "h": 472, "id": "img_mxbpe4j5wd5tnk", "w": 635 }, "ord": 2, "row": null, "text": "", "type": "image", "updatedAt": 1796555379759, "w": 240, "x": 1760, "y": 720 } },
+    { "id": "home~i_mxbjbdq95ztu6f", "data": { "col": "i_mxbn9pk56rtqqz", "comments": [], "createdAt": 1796542998849, "deleted": false, "id": "i_mxbjbdq95ztu6f", "ord": 3, "row": null, "text": "Lv. 60 和 Lv.50 的基礎數值很接近，有沒有幾乎沒差 XD\n\n反而，下面\"隨機附加能力\"才是重點。", "type": "note", "updatedAt": 1796555379759, "w": 260, "x": 1180, "y": 1000 } },
+    { "id": "home~i_mxbpq66u4hdmj1", "data": { "col": "i_mxbn9pk56rtqqz", "comments": [{ "author": { "name": "wei", "photo": "" }, "createdAt": 1796553788206, "id": "c_mxbpqmum3d7urz", "text": "可以留言😂", "updatedAt": 1796553788206 }], "createdAt": 1796553766614, "deleted": false, "h": null, "id": "i_mxbpq66u4hdmj1", "ord": 4, "row": null, "type": "comment", "updatedAt": 1796555379759, "w": 689, "x": 680, "y": 830 } },
+
+    { "id": "home~i_mxbrqgb5pomnpi", "data": { "createdAt": 1796557138961, "deleted": false, "id": "i_mxbrqgb5pomnpi", "nmode": true, "nport": "h", "title": "按鈕怪怪的", "type": "column", "updatedAt": 1796557162256, "w": 300, "x": 1980, "y": 410 } },
+    { "id": "home~i_mxbrq5156r61ku", "data": { "col": "i_mxbrqgb5pomnpi", "createdAt": 1796557124345, "deleted": false, "id": "i_mxbrq5156r61ku", "image": { "editedAt": 1796557181084, "editedFileId": null, "edits": { "crop": null, "shapes": [] }, "fileId": null, "h": 1291, "id": "img_mxbrq5119213xr", "w": 1704 }, "ord": 0, "row": null, "text": "", "type": "image", "updatedAt": 1796557482969, "w": 240, "x": 860, "y": 850 } },
+    { "id": "home~i_mxbrwkk1zk6cpg", "data": { "col": "i_mxbrqgb5pomnpi", "comments": [], "createdAt": 1796557424401, "deleted": false, "id": "i_mxbrwkk1zk6cpg", "ord": 1, "row": null, "text": "耐力賽 按鈕是白的，是不是 HTML沒有抓到素材~", "type": "note", "updatedAt": 1796557489210, "w": 260, "x": 2040, "y": 740 } },
+
+    { "id": "home~i_mxbr4vuehoas6r", "data": { "arrow": "none", "color": null, "createdAt": 1796556132662, "deleted": false, "from": { "id": "i_mxbjf0d663bi3o", "port": "out" }, "id": "i_mxbr4vuehoas6r", "label": "", "node": true, "to": { "id": "i_mxbr2xebdajrfq", "port": "in" }, "type": "line", "updatedAt": 1796556132662 } },
+    { "id": "home~i_mxbr4xeeswfiku", "data": { "arrow": "none", "color": null, "createdAt": 1796556134678, "deleted": false, "from": { "id": "i_mxbr2xebdajrfq", "port": "out" }, "id": "i_mxbr4xeeswfiku", "label": "", "node": true, "to": { "id": "i_mxbojiu5cnybbj", "port": "in" }, "type": "line", "updatedAt": 1796556134678 } },
+    { "id": "home~i_mxbppu08lv75un", "data": { "arrow": "none", "color": null, "createdAt": 1796553750824, "deleted": false, "from": { "id": "i_mxbojiu5cnybbj", "port": "out" }, "id": "i_mxbppu08lv75un", "label": "", "node": true, "to": { "id": "i_mxbjehdxo6mpbe", "port": "in" }, "type": "line", "updatedAt": 1796553750824 } },
+    { "id": "home~i_mxbppy2ww3qok2", "data": { "arrow": "none", "color": null, "createdAt": 1796553756104, "deleted": false, "from": { "id": "i_mxbjehdxo6mpbe", "port": "out" }, "id": "i_mxbppy2ww3qok2", "label": "", "node": true, "to": { "id": "i_mxbn9pk56rtqqz", "port": "in" }, "type": "line", "updatedAt": 1796553756104 } },
+    { "id": "home~i_mxbrqqswfzmgcg", "data": { "arrow": "none", "color": null, "createdAt": 1796557152560, "deleted": false, "from": { "id": "i_mxbn9pk56rtqqz", "port": "out" }, "id": "i_mxbrqqswfzmgcg", "label": "", "node": true, "to": { "id": "i_mxbrqgb5pomnpi", "port": "in" }, "type": "line", "updatedAt": 1796557152560 } }
+  ],
+  "blobs": [
+    { "id": "img_mxbj55gsbjbrue~edit", "data": { "a": "dd6f5f05d84da9c8ff62121b7d3e89a2", "e": 1796542790996 } },
+    { "id": "img_mxbj10u6i1eucs~edit", "data": { "a": "49fa6d5c201eec41975ba94149884dc8", "e": 1796542759522 } },
+    { "id": "img_mxbpe4j5wd5tnk~orig", "data": { "a": "727775b8a2afb10240a519b690eb6c61", "e": 1796553204594 } },
+    { "id": "img_mxbr1p6l150ge7~edit", "data": { "a": "aaff6ce180768a9abaa087a6ed31ccd8", "e": 1796556025908 } },
+    { "id": "img_mxbrq5119213xr~edit", "data": { "a": "07efdaa4e75ff76f030307634319f3b2", "e": 1796557181084 } }
+  ],
+  "snapshotAssets": {
+    "dd6f5f05d84da9c8ff62121b7d3e89a2": "2bab301756ce68a92a9b5ad5ce519253",
+    "49fa6d5c201eec41975ba94149884dc8": "92660c98316c751b1bbb4ad51afd22c6",
+    "727775b8a2afb10240a519b690eb6c61": "2a1377bb66e68439c1f7d5af16e16f74",
+    "aaff6ce180768a9abaa087a6ed31ccd8": "ff7d27d647155644b2f55c6b29a196e4",
+    "07efdaa4e75ff76f030307634319f3b2": "46981faecec84280673a1cbe7b2b9882"
+  }
+}

@@ -40,3 +40,7 @@ dialog h3 { margin: 16px 0 6px; font-size: 14px; }
 
 /* artifact: the mini bar is just a link (other sites cannot be embedded) */
 #mini header #miniOpen { width: auto; padding: 0 10px; white-space: nowrap; }
+
+/* read-only views (snapshot, signed-out visitors, Viewers): no tools, no undo */
+.mln-snap .yb-tools { display: none; }
+.mln-snap .yb-hbtn[title^="Undo"], .mln-snap .yb-hbtn[title^="Redo"] { display: none; }

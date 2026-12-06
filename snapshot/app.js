@@ -5,7 +5,8 @@
   const YVN = window.YVN;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const el = YVN.el;
-  const SNAP = window.MLN_SNAPSHOT || null; // read-only snapshot build: the boards ship with the page, nothing is saved
+  const SNAP = window.MLN_SNAPSHOT || null;
+  let readOnly = !!SNAP; // snapshot build, signed-out visitor or Viewer: no Import / Export, no editing
   const strip = (v) => { if (!v) return null; const o = {}; for (const k in v) if (k[0] !== '_') o[k] = v[k]; return o; };
 
   // ---------- the viewer's frame: no confirm(), no window.open, downloads only through the platform ----------
@@ -227,8 +228,8 @@
       seek,
       toast,
       headerExtras: [
-        !SNAP && el('button', { class: 'yb-hbtn', title: 'Import a backup exported from the 米拉諾筆記 website (⚙ Settings → Export backup)', onclick: () => importInput.click() }, 'Import'),
-        !SNAP && el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status].filter(Boolean),
+        !readOnly && el('button', { class: 'yb-hbtn', title: 'Import a backup exported from the 米拉諾筆記 website (⚙ Settings → Export backup)', onclick: () => importInput.click() }, 'Import'),
+        !readOnly && el('button', { class: 'yb-hbtn', onclick: exportMenu }, 'Export'), status].filter(Boolean),
       onNavigate: (id) => {
         const want = id === YVN.HOME ? '#/' : `#/b/${encodeURIComponent(id)}`;
         if (location.hash !== want && !(id === YVN.HOME && !location.hash)) { ignoreHash = true; try { location.hash = want; } catch (e) { /* ignore */ } }
@@ -253,6 +254,7 @@
   }
   /** Looking around (pan, zoom, open boards, search, links) works; anything that would change a card is stopped. */
   function lockEditing(root) {
+    if (document.body.classList.contains('mln-snap')) return;
     document.body.classList.add('mln-snap');
     const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
     root.addEventListener('pointerdown', (e) => { if (e.target.closest('.yb-item') && !e.target.closest('a,.yb-colfold')) e.stopPropagation(); }, true);
@@ -269,17 +271,19 @@
 
   // ---------- boot ----------
   (async () => {
-    if (SNAP) {
-      store = new YVN.CollabStore(snapDb(SNAP), null);
+    // the read-only build, or a signed-out visitor of the live page: show the boards that ship with the page
+    const bootSnapshot = async (data, kind, text, title) => {
+      readOnly = true;
+      store = new YVN.CollabStore(snapDb(data), null);
       await store.init();
-      setStatus('ok', 'Read-only', 'A snapshot of these notes: anyone with the link can look, nothing here can be changed');
+      setStatus(kind, text, title);
       start();
       lockEditing(boardEl);
       const r0 = parseHash();
       await view.open(r0.board, r0.item);
       if (!r0.item) requestAnimationFrame(() => setTimeout(() => view.fit(), 120));
-      return;
-    }
+    };
+    if (SNAP) return bootSnapshot(SNAP, 'ok', 'Read-only', `A snapshot of these notes${SNAP.takenAt ? ' from ' + SNAP.takenAt : ''}: anyone with the link can look, nothing here can be changed`);
     const cl = window.claude;
     const [db, assets, u, dl] = cl && cl.use
       ? await Promise.all(['db', 'assets', 'user', 'downloads'].map((n) => cl.use(n).catch(() => null)))
@@ -289,7 +293,7 @@
       store = new YVN.CollabStore(db, assets);
       store.onError = (e) => {
         const code = e && e.code;
-        if (code === 'invalid_argument') { setStatus('err', 'View only', 'You can look at these boards; ask the owner for Contributor access to edit'); toast('You have view-only access to these boards'); }
+        if (code === 'invalid_argument') { setStatus('err', 'View only', 'You can look at these boards; ask the owner for Contributor access to edit'); toast('You have view-only access to these boards'); if (view) lockEditing(boardEl); }
         else if (code === 'quota_exceeded') toast('The shared notebook is full: ' + (e.message || ''));
         else if (code === 'revoked') setStatus('err', 'Disconnected', 'This page lost its connection to the shared notes');
         else toast('Could not save: ' + ((e && (e.message || e.code)) || e));
@@ -300,6 +304,12 @@
       if (!store.live) setStatus('err', 'Offline', 'The shared notes could not be reached yet');
       else if (canWrite === false) setStatus('err', 'View only', 'You can look at these boards; ask the owner for Contributor access to edit');
       else setStatus('ok', 'Live', 'Shared: everyone with access sees changes as they happen');
+      if (store.live && canWrite === false) { readOnly = true; start(); lockEditing(boardEl); const r1 = parseHash(); await view.open(r1.board, r1.item); return; }
+    } else if (window.MLN_FALLBACK) {
+      const F = window.MLN_FALLBACK;
+      await bootSnapshot(F, 'err', 'Snapshot · sign in for live', `Signed out: these are the notes as of ${F.takenAt || 'the last update'}. Sign in to Claude to watch changes live.`);
+      toast('Sign in to Claude to see these notes live');
+      return;
     } else {
       store = new YVN.Store('milano-artifact');
       try { await store.init(); } catch (e) { /* ignore */ }
