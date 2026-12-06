@@ -85,6 +85,7 @@
   const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const snap = (v) => Math.round(v / 10) * 10;
+  const GRAB = { x: 24, y: 18 }; // where the pointer holds a card dragged out of the tool panel
   const DOC_ICON = '<svg viewBox="0 0 60 76" width="60" height="76"><path class="pg" d="M5 2h37l16 16v53a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z"/><path class="fold" d="M42 2v13a3 3 0 0 0 3 3h13z"/><text class="gl" x="20" y="47" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="18">T</text><path class="gln" d="M30 35h13M30 41h13M30 47h13M15 55h28"/></svg>';
   const isNodeItem = (i) => !!i && ((i.type === 'board' && i.node) || (!!i.nmode && (i.type === 'note' || i.type === 'column')));
   const FIXED = new Set(['doc']); // cards with a fixed size: no resize handle, stored w / h ignored
@@ -171,24 +172,32 @@
         tidy: ['tidy', 'Tidy nodes', 'Line up the nodes: tops aligned, even spacing'],
         node: ['node', 'Node (Alt+S)', 'Node: Alt+S adds one after the selected node, Alt+P a parallel one'],
       };
-      // No tool bar (YouTube panel, pop-out window and website alike): right-click empty board space opens the
-      // tool wheel at the pointer, right-click again flips between its two panels; every other tool is in the header's ⋯ menu.
-      const layout = this._wheelLayout();
-      const onWheel = new Set([layout.center, ...layout.panels.flat()]);
-      const rest = ['tidy', 'node', 'summary', 'ai', 'shot', 'note', 'link', 'todo', 'line', 'board', 'column', 'comment', 'table', 'sketch', 'color',
-        'heading', 'video', 'map', 'audio', 'doc', 'upload_image', 'upload', 'draw']
-        .filter((k) => !onWheel.has(k) && (k !== 'summary' || this.o.capture) && (k !== 'shot' || this.o.capture) && (k !== 'ai' || this.o.aiGenerate));
-      const more = el('button', { class: 'yb-hbtn', title: 'More tools', 'aria-label': 'More tools', onclick: (e) => this._menuAt(e.currentTarget, [
-        { heading: 'Right-click the board for the tool wheel' },
-        ...rest.map((k) => ({ label: T[k][1], icon: T[k][0], run: () => this.tool(k) })),
-        { sep: true },
-        { label: 'Undo (Ctrl+Z)', icon: 'undo', run: () => this.undo() },
-        { label: 'Redo (Ctrl+Y)', icon: 'redo', run: () => this.redo() },
-        { label: 'Trash', icon: 'trash', run: () => this.openTrash() },
-      ]) }, icon('more', 17));
-      this.zoomLbl.after(more);
-      this.wheel = this._buildWheel(T, layout);
-      r.append(this.head, el('div', { class: 'yb-body' }, this.vp), this.wheel);
+      // A fixed tool column on the left (YouTube panel, pop-out window and website alike). Click a tool, or drag it onto
+      // the board to drop the card where you let go. Table, Color, Sketch, Draw, Map and Audio are hidden for now.
+      const MAIN = [this.o.capture && 'shot', this.o.aiGenerate && 'ai', 'note', 'heading', 'link', 'todo', 'upload_image', 'doc',
+        'line', 'board', 'column', 'comment'].filter(Boolean);
+      const MORE = [this.o.capture && 'summary', 'video', 'upload', 'node', 'tidy'].filter(Boolean);
+      const btn = (act) => {
+        const b = el('button', { class: 'yb-tool' + (act === 'shot' ? ' yb-primary' : ''), title: T[act][2], dataset: { tool: act },
+          onclick: () => { if (this._toolDragged) { this._toolDragged = false; return; } this.flyout.hidden = true; this.tool(act); } },
+        icon(T[act][0], 20), el('span', {}, T[act][1].replace(/ \(.*\)$/, '')));
+        this._dragTool(b, act);
+        return b;
+      };
+      const cmd = (ic, label, title, run) => el('button', { class: 'yb-tool', title, onclick: () => { this.flyout.hidden = true; run(); } }, icon(ic, 20), el('span', {}, label));
+      this.flyout = el('div', { class: 'yb-flyout', hidden: true }, ...MORE.map((k) => btn(k)),
+        cmd('undo', 'Undo', 'Undo (Ctrl+Z)', () => this.undo()), cmd('redo', 'Redo', 'Redo (Ctrl+Y)', () => this.redo()));
+      const moreBtn = el('button', { class: 'yb-tool yb-moretool', title: 'More tools', 'aria-label': 'More tools', onclick: (e) => {
+        const fr = e.currentTarget.getBoundingClientRect(), rr = r.getBoundingClientRect();
+        this.flyout.hidden = !this.flyout.hidden;
+        if (this.flyout.hidden) return;
+        this.flyout.style.left = fr.right - rr.left + 6 + 'px';
+        this.flyout.style.top = Math.max(8, Math.min(fr.top - rr.top - 40, rr.height - this.flyout.offsetHeight - 8)) + 'px';
+      } }, icon('more', 20), el('span', {}, 'More'));
+      const toolbar = el('div', { class: 'yb-tools', role: 'toolbar', 'aria-label': 'Tools', 'aria-orientation': 'vertical' },
+        MAIN.map((k) => btn(k)), el('hr', { class: 'yb-tsep' }), moreBtn, el('span', { class: 'yb-tspace' }),
+        el('button', { class: 'yb-tool yb-trashbtn', title: 'Trash', onclick: () => this.openTrash() }, icon('trash', 20), el('span', {}, 'Trash')));
+      r.append(this.head, el('div', { class: 'yb-body' }, toolbar, this.vp), this.flyout);
       this.drawBar = this._buildDrawBar();
       r.append(this.drawBar);
       this.cpop = el('div', { class: 'yb-cpop', hidden: true, role: 'dialog' });
@@ -237,87 +246,8 @@
       clearTimeout(this._tt); this._tt = setTimeout(() => { this.toastEl.hidden = true; }, 2600);
     }
 
-    // ---------- right-click tool wheel ----------
-    /** Which tools sit where. With a video (capture) the centre is the pin; on the website it is Tidy nodes. */
-    _wheelLayout() {
-      const cap = !!this.o.capture;
-      return {
-        center: cap ? 'shot' : 'tidy',
-        panels: [
-          ['link', 'heading', 'line', 'board', 'column', 'comment'],
-          ['table', 'sketch', this.o.aiGenerate ? 'ai' : 'doc', 'todo', 'draw', 'color'],
-        ],
-      };
-    }
-    _buildWheel(T, layout) {
-      const HEX = '<svg width="84" height="94" viewBox="-42 -47 84 94"><polygon points="0,-36 31.2,-18 31.2,18 0,36 -31.2,18 -31.2,-18"/></svg>';
-      // the pin points to the bottom-left and levitates above the tile on hover (see .ybw-pin-wrap in board.css)
-      const PIN = '<svg class="ybw-pin" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path class="head" d="M8.5 3h7L14 4.5v4l3 3.5H7l3-3.5v-4z"/><path d="M12 12v9"/></g></svg>';
-      const SLOTS = [[40, -69.3], [80, 0], [40, 69.3], [-40, 69.3], [-80, 0], [-40, -69.3]]; // clockwise from top-right
-      const PANELS = layout.panels;
-      const tile = (k, i) => {
-        const pin = k === 'shot';
-        const [dx, dy] = i < 0 ? [0, 0] : SLOTS[i];
-        const left = 158 + dx, top = 153 + dy;
-        return el('button', { class: 'ybw-t' + (i < 0 ? ' ybw-c' : ''), 'aria-label': T[k][1],
-          style: 'left:' + left + 'px;top:' + top + 'px;--ox:' + (200 - left) + 'px;--oy:' + (200 - top) + 'px',
-          onclick: (e) => { e.stopPropagation(); this._wheelPick(k); } },
-        el('span', { class: 'ybw-hx', 'aria-hidden': 'true', html: HEX }),
-        pin && el('span', { class: 'ybw-pshadow', 'aria-hidden': 'true' }),
-        pin ? el('span', { class: 'yb-ic ybw-pin-wrap', 'aria-hidden': 'true', html: PIN }) : icon(T[k][0], i < 0 ? 26 : 22));
-      };
-      this._wsets = PANELS.map((ks, p) => el('div', { class: 'ybw-set', hidden: true, dataset: { p } }, ks.map(tile)));
-      const w = el('div', { class: 'ybw', hidden: true, role: 'menu', 'aria-label': 'Tools' },
-        ...this._wsets, tile(layout.center, -1));
-      w.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); this._wheelShow(1 - this._wp); });
-      // close on any click outside it (not a right-click: that one flips the panel), on Esc, or when the board scrolls
-      document.addEventListener('pointerdown', (e) => { if (!w.hidden && e.button !== 2 && !w.contains(e.target)) this._wheelClose(); }, true);
-      document.addEventListener('keydown', (e) => { if (!w.hidden && e.key === 'Escape') { e.stopPropagation(); this._wheelClose(); } }, true);
-      this.vp.addEventListener('wheel', () => this._wheelClose(), { passive: true });
-      return w;
-    }
-    _wheelOpen(e) {
-      const w = this.wheel, rr = this.root.getBoundingClientRect(), hb = this.head.getBoundingClientRect().bottom - rr.top;
-      const R = 125; // reach of the wheel from its centre
-      const cx = rr.width < 2 * R ? rr.width / 2 : Math.max(R, Math.min(rr.width - R, e.clientX - rr.left));
-      const cy = rr.height - hb < 2 * R ? (hb + rr.height) / 2 : Math.max(hb + R, Math.min(rr.height - R, e.clientY - rr.top));
-      w.style.left = cx - 200 + 'px'; w.style.top = cy - 200 + 'px';
-      const p = this._toBoard(e.clientX, e.clientY);
-      this._wheelAt = { x: snap(p.x - 20), y: snap(p.y - 20) }; // new cards appear where you right-clicked
-      clearTimeout(this._wc);
-      this._closeMenu();
-      w.hidden = false;
-      w.classList.remove('ybw-closing', 'ybw-open'); void w.offsetWidth; w.classList.add('ybw-open');
-      for (const set of this._wsets) { set.hidden = true; set.classList.remove('ybw-in', 'ybw-out'); }
-      this._wheelShow(0);
-    }
-    _wheelShow(p) {
-      const cur = this._wsets[p], other = this._wsets[1 - p];
-      clearTimeout(this._wt);
-      if (!other.hidden) {
-        other.classList.remove('ybw-in'); other.classList.add('ybw-out');
-        this._wt = setTimeout(() => { other.hidden = true; other.classList.remove('ybw-out'); }, 200);
-      }
-      cur.hidden = false;
-      cur.classList.remove('ybw-in', 'ybw-out'); void cur.offsetWidth; cur.classList.add('ybw-in');
-      this._wp = p;
-    }
-    _wheelClose() {
-      const w = this.wheel;
-      if (!w || w.hidden || w.classList.contains('ybw-closing')) return;
-      w.classList.add('ybw-closing');
-      this._wc = setTimeout(() => { w.hidden = true; w.classList.remove('ybw-closing'); }, 150);
-    }
-    _wheelPick(k) {
-      const at = this._wheelAt;
-      this._wheelClose();
-      this._dropAt = k === 'shot' ? null : at;
-      this.tool(k).finally(() => { this._dropAt = null; });
-    }
-
     // ---------- navigation ----------
     async open(boardId, focusItemId) {
-      if (this.wheel) this._wheelClose();
       if (this.editing) await this.commitEdit();
       const prev = this.boardId;
       this.boardId = boardId || HOME;
@@ -807,14 +737,6 @@
         const ln = e.target.closest('.yb-line, .yb-llabel');
         if (ln) { e.preventDefault(); this.sel = new Set([ln.dataset.id]); this._paintSel(); return this._lineMenu(ln.dataset.id, { x: e.clientX, y: e.clientY }); }
         const c = e.target.closest('.yb-item');
-        if (this.wheel) {
-          if (!c) {
-            e.preventDefault();
-            if (this.wheel.hidden || this.wheel.classList.contains('ybw-closing')) this._wheelOpen(e); else this._wheelShow(1 - this._wp);
-            return;
-          }
-          this._wheelClose();
-        }
         if (!c || e.target.closest('textarea,input')) return;
         e.preventDefault();
         if (!this.sel.has(c.dataset.id)) { this.sel = new Set([c.dataset.id]); this._paintSel(); }
@@ -864,6 +786,7 @@
       }
       document.addEventListener('pointerdown', (e) => {
         if (!this.menu.hidden && !this.menu.contains(e.target)) this._closeMenu();
+        if (!this.flyout.hidden && !this.flyout.contains(e.target) && !(e.target.closest && e.target.closest('.yb-moretool'))) this.flyout.hidden = true;
         if (!this.cpop.hidden && !this.cpop.contains(e.target) && !(e.target.closest && e.target.closest('.yvn-cmt, .yb-cbadge'))) {
           const cp = this._cp;
           this._closeCpop();
@@ -1819,6 +1742,91 @@
     _after() {
       return this._cards().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).pop() || null;
     }
+    /** Press a tool-panel button and drag it onto the board to create the card where it is dropped. */
+    _dragTool(btn, act) {
+      if (['draw', 'upload', 'upload_image', 'audio', 'ai', 'tidy', 'node'].includes(act)) return; // these start a mode, a dialog or a file picker
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const sx = e.clientX, sy = e.clientY;
+        let ghost = null;
+        const mv = (ev) => {
+          if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+          if (!ghost) {
+            // the ghost is the real card in its starting state, at the board's zoom
+            ghost = this._toolPreview(act) || el('div', { class: 'yb-toolghost' }, btn.querySelector('.yb-ic').cloneNode(true), el('span', {}, btn.textContent));
+            this.root.append(ghost);
+            this.flyout.hidden = true;
+          }
+          const rr = this.root.getBoundingClientRect();
+          ghost.style.left = ev.clientX - rr.left - GRAB.x + 'px'; ghost.style.top = ev.clientY - rr.top - GRAB.y + 'px';
+          const r = this.vp.getBoundingClientRect();
+          ghost.classList.toggle('yb-over', ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom);
+        };
+        const up = (ev) => {
+          window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+          if (!ghost) return;
+          ghost.remove();
+          this._toolDragged = true;
+          setTimeout(() => { this._toolDragged = false; }, 0);
+          const r = this.vp.getBoundingClientRect();
+          if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+          // drop exactly where the preview was
+          const pt = this._toBoard(ev.clientX - GRAB.x, ev.clientY - GRAB.y);
+          this._dropAt = { x: Math.round(pt.x), y: Math.round(pt.y) };
+          this.tool(act).finally(() => { this._dropAt = null; });
+        };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      });
+    }
+
+    /** A non-interactive copy of the card a tool creates, used while dragging it out of the tool panel. */
+    _toolPreview(act) {
+      const z = this.view.z;
+      if (act === 'line') {
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '-8 -8 256 256');
+        svg.setAttribute('width', 256 * z); svg.setAttribute('height', 256 * z);
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', 'M0,240 L229,11'); path.setAttribute('style', 'stroke:var(--yb-linec);stroke-width:2.5;fill:none;stroke-linecap:round');
+        const head = document.createElementNS(NS, 'path');
+        head.setAttribute('d', 'M240,0 L222.4,8.2 L231.8,17.6 Z'); head.setAttribute('style', 'fill:var(--yb-linec)');
+        svg.append(path, head);
+        const wrap = el('div', { class: 'yb-preview yb-pline', style: `margin:${-8 * z}px 0 0 ${-8 * z}px` });
+        wrap.append(svg);
+        return wrap;
+      }
+      const P = {
+        note: { type: 'note', text: '' },
+        summary: { type: 'note', text: '', color: '#f5a524' },
+        todo: { type: 'todo', todos: [] },
+        link: { type: 'link', url: '', title: '' },
+        board: { type: 'board', boardId: '__preview' },
+        column: { type: 'column', title: '' },
+        comment: { type: 'comment', comments: [] },
+        heading: { type: 'heading', text: '' },
+        video: { type: 'video', url: '' },
+        doc: { type: 'doc', title: '', text: '' },
+      }[act];
+      let c;
+      if (act === 'shot') {
+        c = el('div', { class: 'yb-item yb-shot' }, el('div', { class: 'yb-imgwrap', style: 'aspect-ratio:16/9' }));
+        c.style.width = YVN.CARD_W.shot + 'px';
+      } else if (P) {
+        const it = { id: '__preview', x: 0, y: 0, ...P };
+        const keep = this.sums.__preview;
+        this.sums.__preview = { id: '__preview', title: 'New Board', color: YVN.BOARD_COLORS[5], itemCount: 0 };
+        try { c = this._card(it); } catch (e) { c = null; }
+        if (keep) this.sums.__preview = keep; else delete this.sums.__preview;
+        if (!c) return null;
+        c.style.width = (YVN.CARD_W[it.type] || 260) + 'px';
+        if (it.type === 'column') { const b = c.querySelector('.yb-colbody'); if (b) b.classList.add('yb-colempty'); const n = c.querySelector('.yb-colcount'); if (n) n.textContent = '0 cards'; }
+      } else return null;
+      c.classList.add('yb-preview');
+      c.style.transform = `scale(${z})`;
+      return c;
+    }
+
     _slot(w, h, at) {
       if (at) return at;
       if (this._dropAt) { const d = this._dropAt; this._dropAt = null; return d; }
@@ -1831,7 +1839,7 @@
       return YVN.findSlot(items, w, h, { after, maxW, left, top, sizeOf: (i) => this._rectOf(i) });
     }
 
-    /** A card made from a tool (wheel or ⋯ menu) stays on the board even if it is left empty. */
+    /** A card made from a tool (clicked or dragged out of the tool panel) stays on the board even if it is left empty. */
     async tool(act) {
       this._keepNew = true;
       try { return await this._tool(act); } finally { this._keepNew = false; }

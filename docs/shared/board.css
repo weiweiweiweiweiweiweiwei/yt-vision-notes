@@ -439,37 +439,34 @@ button.yb-playbadge:hover { background: #e5484d; transform: translate(-50%, -50%
 .yb-spin { width: 16px; height: 16px; flex: none; border: 2px solid var(--yb-line); border-top-color: var(--yb-accent); border-radius: 50%; animation: yb-spin .8s linear infinite; }
 @keyframes yb-spin { to { transform: rotate(360deg); } }
 
-/* ---------- YouTube panel: right-click tool wheel (honeycomb, "twist bloom" panel switch) ---------- */
+/* ---------- left tool panel (fixed column; every board: YouTube panel, pop-out window, website) ---------- */
 .yb-panel .yb-body { overflow: hidden; }
-.ybw { position: absolute; z-index: 40; width: 400px; height: 400px; pointer-events: none; transform-origin: 200px 200px; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .5)); }
-.ybw[hidden], .ybw-set[hidden] { display: none; }
-.ybw.ybw-closing { animation: ybwClose .15s ease-in both; }
-.ybw-t { position: absolute; width: 84px; height: 94px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: #d4d4d8 !important; cursor: pointer; pointer-events: auto; transform-origin: var(--ox) var(--oy); }
-.ybw-t > * { grid-area: 1 / 1; }
-.ybw-t .yb-ic { width: auto; height: auto; color: inherit; }
-.ybw-hx, .ybw-hx svg { display: block; width: 84px; height: 94px; }
-.ybw-hx polygon { fill: #262626; stroke: #262626; stroke-width: 10; stroke-linejoin: round; transition: fill .15s, stroke .15s; }
-.ybw-t:hover .ybw-hx polygon, .ybw-t:focus-visible .ybw-hx polygon { fill: #333; stroke: #333; }
-.ybw-t:focus-visible { outline: none; }
-.ybw-c { color: #f4f4f5 !important; transform-origin: 50% 50%; }
-.ybw-c .ybw-hx polygon { fill: #3a3a3a; stroke: #3a3a3a; }
-.ybw-c:hover .ybw-hx polygon { fill: #474747; stroke: #474747; }
-/* pin hover ("levitate"): the white pin floats up and down above the tile; its shadow shrinks and fades as it rises */
-.ybw-pin { display: block; }
-.ybw-pin-wrap { transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
-.ybw-pshadow { width: 20px; height: 8px; border-radius: 50%; background: rgba(0, 0, 0, .65); filter: blur(3px); opacity: 0; transform: translate(-5px, 8px) rotate(-45deg) scale(.6); transition: opacity .25s ease, transform .25s ease; pointer-events: none; }
-.ybw-c:hover .ybw-pin-wrap, .ybw-c:focus-visible .ybw-pin-wrap { animation: ybwFloat 1.6s ease-in-out infinite; }
-.ybw-c:hover .ybw-pshadow, .ybw-c:focus-visible .ybw-pshadow { animation: ybwFloatShadow 1.6s ease-in-out infinite; }
-@keyframes ybwFloat { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(-7px); } }
-@keyframes ybwFloatShadow { 0%, 100% { opacity: .55; transform: translate(-4px, 8px) rotate(-45deg) scale(1); } 50% { opacity: .3; transform: translate(-4px, 8px) rotate(-45deg) scale(.7); } }
-.ybw.ybw-open .ybw-c { animation: ybwPop .22s cubic-bezier(.3, 1.4, .5, 1) both; }
-.ybw-in .ybw-t { animation: ybwIn .32s cubic-bezier(.2, .9, .3, 1.15) both; animation-delay: 110ms; }
-.ybw-out .ybw-t { animation: ybwOut .16s cubic-bezier(.5, 0, .9, .4) both; pointer-events: none; }
-@keyframes ybwIn { from { transform: rotate(-35deg) scale(.15); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ybwOut { to { transform: rotate(35deg) scale(.15); opacity: 0; } }
-@keyframes ybwPop { from { transform: scale(.5); opacity: 0; } }
-@keyframes ybwClose { to { opacity: 0; transform: scale(.85); } }
-@media (prefers-reduced-motion: reduce) { .ybw-t, .ybw { animation-duration: 1ms !important; animation-delay: 0ms !important; } .ybw-c:hover .ybw-pin-wrap, .ybw-c:hover .ybw-pshadow { animation: none; } }
+.yb-tools { display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 72px; padding: 6px 5px; flex: none; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; border-right: 1px solid var(--yb-line); background: var(--yb-head); }
+.yb-tools::-webkit-scrollbar { display: none; }
+.yb-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: none; padding: 4px 2px 5px; border: 0; border-radius: 8px; background: none; color: var(--yb-fg2); font-size: 11px !important; line-height: 1.2; white-space: nowrap; touch-action: none; }
+.yb-tool:hover { color: var(--yb-fg); }
+.yb-tool .yb-ic { width: 40px; height: 30px; display: grid; place-items: center; border-radius: 7px; background: var(--yb-raised); transition: background .12s; }
+.yb-tool:hover .yb-ic { background: color-mix(in srgb, var(--yb-raised) 60%, var(--yb-accent) 25%); }
+.yb-tool.yb-primary .yb-ic { background: #e5484d; color: #fff; }
+.yb-tool.yb-primary { color: var(--yb-fg); font-weight: 600; }
+.yb-tool.yb-primary:hover .yb-ic { background: #d13438; }
+.yb-tool[data-tool="ai"] .yb-ic { color: #b085f5; }
+.yb-tool.yb-on .yb-ic { background: color-mix(in srgb, var(--yb-raised) 40%, var(--yb-accent) 35%); color: var(--yb-fg); }
+.yb-tsep { width: 40px; margin: 5px auto; border: 0; border-top: 1px solid var(--yb-line); flex: none; }
+.yb-tspace { flex: 1 0 6px; }
+.yb-panel .yb-tools { width: 62px; padding: 4px 3px; }
+.yb-panel .yb-tool { font-size: 10px !important; padding: 3px 1px 4px; }
+.yb-panel .yb-tool .yb-ic { width: 36px; height: 26px; }
+.yb-flyout { position: absolute; z-index: 32; display: grid; grid-template-columns: repeat(2, 84px); gap: 6px; padding: 10px; border: 1px solid var(--yb-line); border-radius: 12px; background: var(--yb-card); box-shadow: 0 12px 32px rgba(0, 0, 0, .3); }
+.yb-flyout .yb-tool { padding: 6px 4px; gap: 5px; font-size: 12px !important; color: var(--yb-fg); }
+.yb-flyout .yb-tool .yb-ic { width: 46px; height: 36px; border-radius: 8px; }
+/* a card dragged out of the tool panel: the real card in its starting state, following the pointer */
+.yb-toolghost { position: absolute; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 8px; background: var(--yb-card); color: var(--yb-fg); font-size: 11px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); pointer-events: none; opacity: .85; transform: rotate(-3deg); }
+.yb-toolghost.yb-over { opacity: 1; outline: 2px solid var(--yb-accent); }
+.yb-toolghost .yb-ic { width: 40px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--yb-raised); }
+.yb-preview { position: absolute !important; z-index: 60; pointer-events: none !important; transform-origin: 0 0; box-shadow: 0 14px 34px rgba(0, 0, 0, .4) !important; }
+.yb-preview.yb-pline { box-shadow: none !important; }
+.yb-preview .yb-rs, .yb-preview .yb-colfold { display: none; }
 
 /* ---------- DaVinci Resolve style nodes ---------- */
 .yb-item.yb-board.yb-node { display: block; padding: 0; text-align: left; background: transparent; border: 0; box-shadow: none; overflow: visible; }

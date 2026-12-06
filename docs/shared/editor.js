@@ -1,5 +1,6 @@
-/* YT-Vision-Notes — Lightbox + canvas image editor (zoom/pan, crop, pen, highlighter, arrow, rect, ellipse, text,
- * undo/redo, clear all). Shared by the extension panel and the web app.
+/* YT-Vision-Notes (米拉諾筆記) — Lightbox + canvas image editor (zoom/pan, crop, pen, highlighter, arrow, rect, ellipse,
+ * text, undo/redo, clear all). Every shape stays selectable and draggable after it is drawn; text has its own size control
+ * and a corner handle; download as PNG or JPG. Shared by the extension panel and the web app.
  *
  * YVN.Editor.open({
  *   images: [{ id, ts, edits, load: async () => Blob|string(url) }],   // load() returns the ORIGINAL frame
@@ -20,7 +21,7 @@
 
   const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff', '#111111'];
   const TOOLS = [
-    ['pan', '✋', 'Pan / view (V)'],
+    ['pan', '✋', 'Select & move (V): drag a shape to move it, drag empty space to pan'],
     ['pen', '✏️', 'Pen (P)'],
     ['hl', '🖍️', 'Highlighter (H)'],
     ['arrow', '↗', 'Arrow (A)'],
@@ -31,6 +32,7 @@
   ];
   const KEY_TOOL = { v: 'pan', p: 'pen', h: 'hl', a: 'arrow', r: 'rect', e: 'ellipse', t: 'text', c: 'crop' };
 
+  const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
   const emptyEdits = () => ({ crop: null, shapes: [] });
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const isEmpty = (e) => !e || (!e.crop && !(e.shapes && e.shapes.length));
@@ -63,7 +65,7 @@
       ctx.closePath(); ctx.fill();
     } else if (s.type === 'text') {
       const fs = s.size * 6;
-      ctx.font = `700 ${fs}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif`;
+      ctx.font = `700 ${fs}px ${FONT}`;
       ctx.textBaseline = 'top';
       ctx.lineWidth = Math.max(2, fs / 7);
       ctx.strokeStyle = s.color === '#111111' ? '#ffffff' : 'rgba(0,0,0,.85)';
@@ -75,16 +77,64 @@
     ctx.restore();
   }
 
-  /** Render original + edits to a WebP blob (used on save; also exported for callers). */
-  async function renderEdited(img, edits, quality) {
+  // ---------- shape geometry (hit testing, bounds, moving) — all in image pixels ----------
+  let mctx = null;
+  function textBox(s) {
+    const fs = s.size * 6, lines = String(s.text).split('\n');
+    mctx = mctx || document.createElement('canvas').getContext('2d');
+    mctx.font = `700 ${fs}px ${FONT}`;
+    const w = Math.max(...lines.map((l) => mctx.measureText(l).width), fs * 0.3);
+    return { x: s.x, y: s.y, w, h: lines.length * fs * 1.25 };
+  }
+  function bounds(s) {
+    if (s.type === 'text') return textBox(s);
+    if (s.pts) {
+      const xs = s.pts.map((p) => p[0]), ys = s.pts.map((p) => p[1]);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+    return { x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) };
+  }
+  function segDist(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  }
+  /** Does point p touch shape s? tol is in image pixels; loose = also count the inside of rectangles / ellipses. */
+  function hits(s, p, tol, loose) {
+    const half = (s.type === 'hl' ? s.size * 2 : s.size / 2) + tol;
+    if (s.type === 'text') { const b = textBox(s); return p[0] >= b.x - tol && p[0] <= b.x + b.w + tol && p[1] >= b.y - tol && p[1] <= b.y + b.h + tol; }
+    if (s.pts) { for (let i = 0; i < s.pts.length; i++) if (segDist(p, s.pts[i], s.pts[Math.min(i + 1, s.pts.length - 1)]) <= half) return true; return false; }
+    if (s.type === 'arrow') return segDist(p, [s.x1, s.y1], [s.x2, s.y2]) <= half;
+    const b = bounds(s);
+    if (s.type === 'rect') {
+      const inOuter = p[0] >= b.x - half && p[0] <= b.x + b.w + half && p[1] >= b.y - half && p[1] <= b.y + b.h + half;
+      const inInner = p[0] > b.x + half && p[0] < b.x + b.w - half && p[1] > b.y + half && p[1] < b.y + b.h - half;
+      return inOuter && (loose || !inInner);
+    }
+    if (s.type === 'ellipse') {
+      const rx = Math.max(b.w / 2, 1), ry = Math.max(b.h / 2, 1), d = Math.hypot((p[0] - b.x - rx) / rx, (p[1] - b.y - ry) / ry);
+      return loose ? d <= 1 + half / Math.min(rx, ry) : Math.abs(d - 1) * Math.min(rx, ry) <= half;
+    }
+    return false;
+  }
+  function moveShape(s, dx, dy) {
+    if (s.pts) s.pts = s.pts.map((p) => [p[0] + dx, p[1] + dy]);
+    else if (s.type === 'text') { s.x += dx; s.y += dy; }
+    else { s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; }
+  }
+
+  /** Render original + edits to an image blob: WebP by default (used on save), or 'image/png' / 'image/jpeg' for downloads. */
+  async function renderEdited(img, edits, quality, type) {
     const R = (edits && edits.crop) || { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
     const c = document.createElement('canvas');
     c.width = Math.round(R.w); c.height = Math.round(R.h);
     const ctx = c.getContext('2d');
+    if (type === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); } // JPG has no transparency
     ctx.translate(-R.x, -R.y);
     ctx.drawImage(img, 0, 0);
     for (const s of (edits && edits.shapes) || []) drawShape(ctx, s);
-    return new Promise((res) => c.toBlob(res, 'image/webp', quality || 0.92));
+    return new Promise((res) => c.toBlob(res, type || 'image/webp', quality || 0.92));
   }
 
   function loadImage(src) {
@@ -103,9 +153,10 @@
     let idx = Math.min(images.length - 1, Math.max(0, opts.index || 0));
     // per-image session state
     const st = images.map((im) => ({ img: null, url: null, edits: clone(im.edits || emptyEdits()), undo: [], redo: [], dirty: false }));
-    let tool = 'pan', color = COLORS[0], sizeLv = 3;
+    let tool = 'pan', color = COLORS[0], sizeLv = 3, textFs = null; // textFs: text size in image pixels (null = default for the image)
     let view = { s: 1, ox: 0, oy: 0 };
     let drag = null, pendingCrop = null, spaceDown = false, closed = false, textInput = null;
+    let sel = null; // index of the selected shape in cur().edits.shapes
 
     // ---------- DOM ----------
     const root = document.createElement('div');
@@ -116,7 +167,15 @@
         <div class="yvne-tools"></div>
         <div class="yvne-sep"></div>
         <div class="yvne-colors"></div>
-        <label class="yvne-size" title="Size"><input type="range" min="1" max="10" value="3"></label>
+        <label class="yvne-size" title="Line width"><span>Width</span><input type="range" min="1" max="10" value="3"></label>
+        <div class="yvne-tsize" title="Text size — or drag the corner of a selected text">
+          <span>Text size</span>
+          <button class="yvne-btn yvne-sm" data-act="tsize-down" title="Smaller text ( [ )">A−</button>
+          <input type="number" min="6" max="2000" step="1" aria-label="Text size in pixels">
+          <button class="yvne-btn yvne-sm" data-act="tsize-up" title="Larger text ( ] )">A+</button>
+          <span class="yvne-presets"><button class="yvne-btn yvne-sm" data-tp="0.5">S</button><button class="yvne-btn yvne-sm" data-tp="1">M</button><button class="yvne-btn yvne-sm" data-tp="1.6">L</button><button class="yvne-btn yvne-sm" data-tp="2.5">XL</button></span>
+        </div>
+        <button class="yvne-btn" data-act="delete" title="Delete the selected shape (Delete)">🗑</button>
         <div class="yvne-sep"></div>
         <button class="yvne-btn" data-act="undo" title="Undo (Ctrl+Z)">↶</button>
         <button class="yvne-btn" data-act="redo" title="Redo (Ctrl+Y)">↷</button>
@@ -125,7 +184,13 @@
         <button class="yvne-btn yvne-ts" data-act="seek" title="Jump to this moment"></button>
         <span class="yvne-count"></span>
         <button class="yvne-btn" data-act="fit" title="Fit to window (0)">⤢</button>
-        <button class="yvne-btn" data-act="download" title="Download this image">⬇</button>
+        <div class="yvne-dl">
+          <button class="yvne-btn" data-act="download" title="Download this image as PNG or JPG">⬇ Download</button>
+          <div class="yvne-dlmenu" hidden>
+            <button class="yvne-btn" data-act="dl-png" title="Lossless, best for text and sharp lines">PNG</button>
+            <button class="yvne-btn" data-act="dl-jpg" title="Smaller file, best for photos">JPG</button>
+          </div>
+        </div>
         <button class="yvne-btn yvne-primary" data-act="save">Save changes</button>
         <button class="yvne-btn" data-act="close" title="Close (Esc)">✕</button>
       </div>
@@ -157,7 +222,8 @@
       b.className = 'yvne-color'; b.dataset.color = c; b.style.background = c; b.title = c;
       colorsEl.appendChild(b);
     }
-    if (readOnly) for (const sel of ['.yvne-colors', '.yvne-size', '[data-act=undo]', '[data-act=redo]', '[data-act=clear]', '[data-act=save]']) $(sel).style.display = 'none';
+    const tsizeEl = $('.yvne-tsize'), tsizeIn = $('.yvne-tsize input'), sizeEl = $('.yvne-size'), delBtn = $('[data-act=delete]'), dlMenu = $('.yvne-dlmenu');
+    if (readOnly) for (const q of ['.yvne-colors', '.yvne-size', '.yvne-tsize', '[data-act=delete]', '[data-act=undo]', '[data-act=redo]', '[data-act=clear]', '[data-act=save]']) $(q).style.display = 'none';
     if (!opts.onSeek) $('[data-act=seek]').disabled = true;
 
     images.forEach((im, i) => {
@@ -181,6 +247,19 @@
       return tool === 'crop' ? full : s.edits.crop || full;
     };
     const baseSize = () => Math.max(1, cur().img.naturalWidth / 420) * sizeLv;
+    const defTextFs = () => Math.round(Math.max(1, cur().img.naturalWidth / 420) * 3 * 6);
+    const curTextFs = () => textFs || (cur().img ? defTextFs() : 48);
+    const selShape = () => (sel != null && cur().edits.shapes[sel]) || null;
+    const tol = () => 6 / view.s; // 6 screen pixels, in image pixels
+    /** Topmost shape under point p (loose: also the inside of rectangles / ellipses). */
+    function shapeAt(p, loose) {
+      const sh = cur().edits.shapes;
+      for (let i = sh.length - 1; i >= 0; i--) if (textInput && textInput.edit === i) continue; else if (hits(sh[i], p, tol(), loose)) return i;
+      return -1;
+    }
+    /** The resize handle of a selected text: bottom-right corner of its box. */
+    function handlePt(s) { const b = textBox(s), pad = 6 / view.s; return [b.x + b.w + pad, b.y + b.h + pad]; }
+    function onHandle(p) { const s = selShape(); if (!s || s.type !== 'text') return false; const h = handlePt(s); return Math.hypot(p[0] - h[0], p[1] - h[1]) <= 10 / view.s; }
     const toImg = (ev) => {
       const r = canvas.getBoundingClientRect(), R = region();
       return [(ev.clientX - r.left - view.ox) / view.s + R.x, (ev.clientY - r.top - view.oy) / view.s + R.y];
@@ -210,8 +289,23 @@
       ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(s.img, 0, 0);
-      for (const sh of s.edits.shapes) drawShape(ctx, sh);
+      s.edits.shapes.forEach((sh, i) => { if (!(textInput && textInput.edit === i)) drawShape(ctx, sh); });
       if (drag && drag.shape) drawShape(ctx, drag.shape);
+      const ss = tool !== 'crop' && !textInput && selShape();
+      if (ss) {
+        // selection: dashed box around the shape (+ a resize handle on text)
+        const b = bounds(ss), pad = (ss.type === 'hl' ? ss.size * 2 : ss.size / 2) + 6 / view.s;
+        ctx.save();
+        ctx.lineWidth = 1.5 / view.s; ctx.setLineDash([6 / view.s, 4 / view.s]);
+        ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+        ctx.lineDashOffset = 5 / view.s; ctx.strokeStyle = '#6e9bff'; ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+        if (ss.type === 'text') {
+          const h = handlePt(ss);
+          ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3e63dd'; ctx.lineWidth = 2 / view.s;
+          ctx.beginPath(); ctx.arc(h[0], h[1], 6 / view.s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (tool === 'crop') {
         const c = pendingCrop || s.edits.crop;
         if (c) {
@@ -239,8 +333,23 @@
       $('.yvne-ts').style.visibility = images[idx].ts == null ? 'hidden' : '';
       $('.yvne-count').textContent = `${idx + 1} / ${images.length}`;
       cropbar.hidden = tool !== 'crop';
-      canvas.style.cursor = tool === 'pan' ? (drag ? 'grabbing' : 'grab') : tool === 'text' ? 'text' : 'crosshair';
+      const ss = selShape();
+      // text size shows for the text tool, a selected text or a text being typed; line width for the drawing tools
+      const textMode = tool === 'text' || !!textInput || (ss && ss.type === 'text');
+      if (!readOnly) {
+        tsizeEl.style.display = textMode ? '' : 'none';
+        sizeEl.style.display = !textMode && (['pen', 'hl', 'arrow', 'rect', 'ellipse'].includes(tool) || ss) ? '' : 'none';
+        delBtn.style.display = ss && !textInput ? '' : 'none';
+        const fs = ss && ss.type === 'text' ? Math.round(ss.size * 6) : textInput ? Math.round(textInput.size * 6) : Math.round(curTextFs());
+        if (document.activeElement !== tsizeIn) tsizeIn.value = fs;
+      }
+      setCursor();
     }
+    function setCursor(over) {
+      canvas.style.cursor = drag && (drag.move || drag.scale) ? 'grabbing' : over === 'handle' ? 'nwse-resize' : over === 'shape' ? 'move'
+        : tool === 'pan' ? (drag ? 'grabbing' : 'grab') : tool === 'text' ? 'text' : 'crosshair';
+    }
+    function select(i) { sel = i == null || i < 0 ? null : i; refreshUI(); draw(); }
     function commit(mutator) {
       const s = cur();
       s.undo.push(JSON.stringify(s.edits));
@@ -250,12 +359,26 @@
       s.dirty = true;
       refreshUI(); draw();
     }
-    function undo() { const s = cur(); if (!s.undo.length) return; s.redo.push(JSON.stringify(s.edits)); s.edits = JSON.parse(s.undo.pop()); s.dirty = true; pendingCrop = null; refreshUI(); tool === 'crop' ? draw() : fit(); }
-    function redo() { const s = cur(); if (!s.redo.length) return; s.undo.push(JSON.stringify(s.edits)); s.edits = JSON.parse(s.redo.pop()); s.dirty = true; pendingCrop = null; refreshUI(); tool === 'crop' ? draw() : fit(); }
+    /** Push an already-taken snapshot (e.g. before a drag) onto the undo stack. */
+    function pushUndo(before) { const s = cur(); s.undo.push(before); if (s.undo.length > 100) s.undo.shift(); s.redo.length = 0; s.dirty = true; }
+    function undo() { const s = cur(); if (!s.undo.length) return; s.redo.push(JSON.stringify(s.edits)); s.edits = JSON.parse(s.undo.pop()); s.dirty = true; pendingCrop = null; sel = null; refreshUI(); tool === 'crop' ? draw() : fit(); }
+    function redo() { const s = cur(); if (!s.redo.length) return; s.undo.push(JSON.stringify(s.edits)); s.edits = JSON.parse(s.redo.pop()); s.dirty = true; pendingCrop = null; sel = null; refreshUI(); tool === 'crop' ? draw() : fit(); }
+    function deleteSelected() { if (sel == null || !selShape()) return; const i = sel; sel = null; commit((e) => e.shapes.splice(i, 1)); }
+    /** Change the text size: of the text being typed, the selected text, and for new text. */
+    function setTextFs(fs) {
+      fs = Math.max(6, Math.min(2000, Math.round(fs)));
+      textFs = fs;
+      if (textInput) { textInput.size = fs / 6; textInput.ta.style.fontSize = Math.max(8, fs * view.s) + 'px'; autosize(textInput.ta); }
+      const ss = selShape();
+      if (ss && ss.type === 'text' && Math.round(ss.size * 6) !== fs) { const i = sel; commit((e) => { e.shapes[i].size = fs / 6; }); }
+      refreshUI(); draw();
+    }
+    function stepTextFs(dir) { const fs = selShape() && selShape().type === 'text' ? selShape().size * 6 : textInput ? textInput.size * 6 : curTextFs(); setTextFs(dir > 0 ? Math.max(fs + 2, fs * 1.15) : Math.min(fs - 2, fs / 1.15)); }
     function setTool(t) {
       if (readOnly && t !== 'pan') return;
       commitText();
       const was = tool; tool = t; pendingCrop = null;
+      if (t === 'crop') sel = null;
       refreshUI();
       if ((was === 'crop') !== (t === 'crop')) fit(); else draw();
     }
@@ -264,7 +387,7 @@
     async function show(i) {
       commitText();
       idx = (i + images.length) % images.length;
-      pendingCrop = null; drag = null;
+      pendingCrop = null; drag = null; sel = null;
       if (tool === 'crop') tool = 'pan';
       const s = cur();
       refreshUI();
@@ -297,57 +420,126 @@
     });
 
     // ---------- text tool ----------
-    function startText(pt, ev) {
+    function autosize(ta) {
+      ta.style.width = '0px'; ta.style.height = '0px';
+      ta.style.width = Math.max(120, ta.scrollWidth + 4) + 'px'; ta.style.height = ta.scrollHeight + 'px';
+    }
+    /** Type new text at image point pt, or (edit = index) re-edit an existing text shape in place. */
+    function startText(pt, edit) {
       if (readOnly) return;
       commitText();
-      const r = stage.getBoundingClientRect();
+      const old = edit != null ? cur().edits.shapes[edit] : null;
+      const size = old ? old.size : curTextFs() / 6, c = old ? old.color : color;
+      if (old) { pt = [old.x, old.y]; color = c; }
+      const R = region();
       const ta = document.createElement('textarea');
-      ta.className = 'yvne-text'; ta.rows = 1; ta.placeholder = 'Type text, Enter to confirm';
-      const fs = baseSize() * 6 * view.s;
-      Object.assign(ta.style, { left: ev.clientX - r.left + 'px', top: ev.clientY - r.top + 'px', color, fontSize: Math.max(12, fs) + 'px' });
+      ta.className = 'yvne-text'; ta.rows = 1; ta.placeholder = 'Type text — Enter to confirm, Shift+Enter for a new line';
+      ta.spellcheck = false;
+      // the textarea sits exactly where the text will be drawn (padding 2px + border 1px)
+      Object.assign(ta.style, { left: (pt[0] - R.x) * view.s + view.ox - 3 + 'px', top: (pt[1] - R.y) * view.s + view.oy - 3 + 'px', color: c, fontSize: Math.max(8, size * 6 * view.s) + 'px' });
+      if (old) ta.value = old.text;
       stage.appendChild(ta);
-      textInput = { ta, pt, color, size: baseSize() };
-      setTimeout(() => ta.focus(), 0);
+      textInput = { ta, pt, color: c, size, edit: old ? edit : null };
+      sel = null;
+      autosize(ta);
+      refreshUI(); draw();
+      ta.focus();
+      setTimeout(() => { if (textInput && textInput.ta === ta) { ta.focus(); if (old) ta.select(); } }, 0);
+      ta.addEventListener('input', () => autosize(ta));
       ta.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitText(); }
-        else if (e.key === 'Escape') { e.preventDefault(); ta.remove(); textInput = null; root.focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); ta.remove(); textInput = null; root.focus(); refreshUI(); draw(); }
         e.stopPropagation();
       });
-      ta.addEventListener('blur', () => setTimeout(commitText, 0));
+      ta.addEventListener('blur', (e) => {
+        // clicking the text-size or colour controls keeps the text open
+        if (e.relatedTarget && root.querySelector('.yvne-top').contains(e.relatedTarget)) return;
+        setTimeout(commitText, 0);
+      });
     }
     function commitText() {
       if (!textInput) return;
-      const { ta, pt, color: c, size } = textInput;
+      const { ta, pt, color: c, size, edit } = textInput;
       textInput = null;
-      const text = ta.value.trim();
+      const text = ta.value.replace(/\s+$/, '');
       ta.remove();
-      if (text) commit((e) => e.shapes.push({ type: 'text', color: c, size, x: pt[0], y: pt[1], text }));
+      if (edit != null) {
+        const old = cur().edits.shapes[edit];
+        if (!text.trim()) { sel = null; commit((e) => e.shapes.splice(edit, 1)); }
+        else if (old && (old.text !== text || old.color !== c || old.size !== size)) { sel = edit; commit((e) => { e.shapes[edit] = { ...old, text, color: c, size }; }); }
+        else { sel = edit; refreshUI(); draw(); }
+      } else if (text.trim()) {
+        commit((e) => e.shapes.push({ type: 'text', color: c, size, x: pt[0], y: pt[1], text }));
+        sel = cur().edits.shapes.length - 1; refreshUI(); draw();
+      } else { refreshUI(); draw(); }
       root.focus();
     }
 
     // ---------- pointer ----------
     canvas.addEventListener('pointerdown', (ev) => {
-      if (!cur().img || textInput) return;
+      if (!cur().img) return;
+      if (textInput) { commitText(); if (tool === 'text') return; }
+      dlMenu.hidden = true;
       canvas.setPointerCapture(ev.pointerId);
       const pt = toImg(ev);
-      if (tool === 'pan' || ev.button === 1 || ev.button === 2 || spaceDown) {
+      if (ev.button === 1 || ev.button === 2 || spaceDown) {
+        drag = { pan: true, x: ev.clientX, y: ev.clientY, ox: view.ox, oy: view.oy };
+        refreshUI(); ev.preventDefault(); return;
+      }
+      if (tool !== 'crop' && !readOnly) {
+        // shapes stay live: press on one (with any tool) to select it and drag it around; Alt+drag draws over it instead
+        if (onHandle(pt)) {
+          const s = selShape();
+          drag = { scale: true, before: JSON.stringify(cur().edits), size0: s.size, d0: Math.hypot(handlePt(s)[0] - s.x, handlePt(s)[1] - s.y), x0: s.x, y0: s.y, changed: false };
+          refreshUI(); ev.preventDefault(); return;
+        }
+        const i = ev.altKey ? -1 : shapeAt(pt, tool === 'pan' || (sel != null && sel === shapeAt(pt, true)));
+        if (i >= 0) {
+          sel = i;
+          drag = { move: true, before: JSON.stringify(cur().edits), last: pt, moved: false };
+          refreshUI(); draw(); ev.preventDefault(); return;
+        }
+      }
+      if (tool === 'pan') {
+        sel = null;
         drag = { pan: true, x: ev.clientX, y: ev.clientY, ox: view.ox, oy: view.oy };
       } else if (tool === 'text') {
-        startText(pt, ev); return;
+        sel = null; ev.preventDefault(); startText(pt); return;
       } else if (tool === 'crop') {
         drag = { crop: true, start: pt };
         pendingCrop = { x: pt[0], y: pt[1], w: 0, h: 0 };
       } else if (tool === 'pen' || tool === 'hl') {
+        sel = null;
         drag = { shape: { type: tool, color, size: baseSize(), pts: [pt] } };
       } else {
+        sel = null;
         drag = { shape: { type: tool, color, size: baseSize(), x1: pt[0], y1: pt[1], x2: pt[0], y2: pt[1] } };
       }
-      refreshUI(); ev.preventDefault();
+      refreshUI(); draw(); ev.preventDefault();
     });
     canvas.addEventListener('pointermove', (ev) => {
-      if (!drag) return;
+      if (!drag) {
+        // hover feedback: a move cursor over shapes, a resize cursor over a text's corner handle
+        if (!cur().img || readOnly || tool === 'crop' || textInput) return;
+        const pt = toImg(ev);
+        setCursor(onHandle(pt) ? 'handle' : !ev.altKey && shapeAt(pt, tool === 'pan') >= 0 ? 'shape' : null);
+        return;
+      }
       if (drag.pan) { view.ox = drag.ox + ev.clientX - drag.x; view.oy = drag.oy + ev.clientY - drag.y; draw(); return; }
       const pt = toImg(ev);
+      if (drag.move) {
+        const sh = selShape(); if (!sh) return;
+        moveShape(sh, pt[0] - drag.last[0], pt[1] - drag.last[1]);
+        drag.last = pt; drag.moved = true; draw(); return;
+      }
+      if (drag.scale) {
+        const sh = selShape(); if (!sh) return;
+        const d = Math.hypot(pt[0] - drag.x0, pt[1] - drag.y0);
+        sh.size = Math.max(1, drag.size0 * d / Math.max(1, drag.d0));
+        drag.changed = true; textFs = Math.round(sh.size * 6);
+        if (document.activeElement !== tsizeIn) tsizeIn.value = textFs;
+        draw(); return;
+      }
       if (drag.crop) {
         const im = cur().img, cl = (v, a, b) => Math.min(b, Math.max(a, v));
         const x1 = cl(drag.start[0], 0, im.naturalWidth), y1 = cl(drag.start[1], 0, im.naturalHeight);
@@ -360,12 +552,19 @@
     const endDrag = () => {
       if (!drag) return;
       const d = drag; drag = null;
+      if (d.move && d.moved) {
+        const sh = selShape();
+        if (sh && sh.pts) sh.pts = sh.pts.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
+        pushUndo(d.before);
+      }
+      if (d.scale && d.changed) pushUndo(d.before);
       if (d.shape) {
         const sh = d.shape;
         const tiny = !sh.pts && Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) < 3 / view.s;
         if (!tiny) {
           if (sh.pts) sh.pts = sh.pts.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
           commit((e) => e.shapes.push(sh));
+          sel = cur().edits.shapes.length - 1; // the new shape is selected, so it can be dragged right away
         }
       }
       if (d.crop && pendingCrop && (pendingCrop.w < 8 || pendingCrop.h < 8)) pendingCrop = null;
@@ -374,7 +573,13 @@
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('dblclick', (ev) => { if (cur().img && tool !== 'crop') startText(toImg(ev), ev); });
+    canvas.addEventListener('dblclick', (ev) => {
+      if (!cur().img || tool === 'crop' || readOnly) return;
+      const pt = toImg(ev), i = shapeAt(pt, false);
+      const sh = i >= 0 && cur().edits.shapes[i];
+      if (sh && sh.type === 'text') startText(pt, i); // double-click a text to edit it
+      else if (!sh) startText(pt);
+    });
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       if (!cur().img) return;
@@ -420,45 +625,76 @@
       root.remove();
       if (opts.onClose) opts.onClose();
     }
-    async function download() {
+    async function download(fmt) {
       const s = cur(); if (!s.img) return;
-      const blob = await renderEdited(s.img, s.edits);
+      dlMenu.hidden = true;
+      commitText();
+      const jpg = fmt === 'jpg';
+      const blob = await renderEdited(s.img, s.edits, jpg ? 0.92 : undefined, jpg ? 'image/jpeg' : 'image/png');
+      const ts = images[idx].ts;
+      const name = (images[idx].id || 'image') + (ts != null ? '_' + YVN.fmtTime(ts).replace(/:/g, '-') : '');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = `${images[idx].id || 'screenshot'}.webp`;
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      a.href = URL.createObjectURL(blob); a.download = `${name}.${jpg ? 'jpg' : 'png'}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
 
     root.addEventListener('click', (ev) => {
-      const t = ev.target.closest('[data-act],[data-tool],[data-color],[data-i]');
+      if (!ev.target.closest('.yvne-dl')) dlMenu.hidden = true;
+      const t = ev.target.closest('[data-act],[data-tool],[data-color],[data-i],[data-tp]');
       if (!t || !root.contains(t)) return;
       if (t.dataset.tool) return setTool(t.dataset.tool);
-      if (t.dataset.color) { color = t.dataset.color; if (textInput) textInput.ta.style.color = textInput.color = color; return refreshUI(); }
+      if (t.dataset.tp) { if (textInput) textInput.ta.focus(); return setTextFs(defTextFs() * +t.dataset.tp); }
+      if (t.dataset.color) {
+        color = t.dataset.color;
+        if (textInput) { textInput.ta.style.color = textInput.color = color; textInput.ta.focus(); }
+        const ss = !textInput && selShape(); // recolour the selected shape too
+        if (ss && ss.color !== color) { const i = sel; commit((e) => { e.shapes[i].color = color; }); }
+        return refreshUI();
+      }
       if (t.dataset.i) return show(+t.dataset.i);
       switch (t.dataset.act) {
         case 'undo': return undo();
         case 'redo': return redo();
-        case 'clear': if (!isEmpty(cur().edits)) { commit((e) => { e.crop = null; e.shapes = []; }); setTool('pan'); fit(); } return;
+        case 'clear': if (!isEmpty(cur().edits)) { sel = null; commit((e) => { e.crop = null; e.shapes = []; }); setTool('pan'); fit(); } return;
+        case 'delete': return deleteSelected();
+        case 'tsize-up': if (textInput) textInput.ta.focus(); return stepTextFs(1);
+        case 'tsize-down': if (textInput) textInput.ta.focus(); return stepTextFs(-1);
+        case 'dl-png': return download('png');
+        case 'dl-jpg': return download('jpg');
         case 'fit': return fit();
         case 'save': return save();
         case 'close': return close();
         case 'prev': return show(idx - 1);
         case 'next': return show(idx + 1);
-        case 'download': return download();
+        case 'download': dlMenu.hidden = !dlMenu.hidden; return;
         case 'seek': if (opts.onSeek) { opts.onSeek(images[idx].ts, images[idx]); close(); } return;
         case 'crop-apply': return applyCrop();
         case 'crop-reset': pendingCrop = null; if (cur().edits.crop) commit((e) => { e.crop = null; }); return setTool('pan');
       }
     });
-    $('.yvne-size input').addEventListener('input', (e) => { sizeLv = +e.target.value; });
+    // line width: for new shapes, and live on the selected shape (one undo step per drag of the slider)
+    let sizeBefore = null;
+    $('.yvne-size input').addEventListener('input', (e) => {
+      sizeLv = +e.target.value;
+      const ss = selShape();
+      if (ss && ss.type !== 'text') { if (sizeBefore == null) sizeBefore = JSON.stringify(cur().edits); ss.size = baseSize(); draw(); }
+    });
+    $('.yvne-size input').addEventListener('change', () => { if (sizeBefore != null) { pushUndo(sizeBefore); sizeBefore = null; refreshUI(); } });
+    tsizeIn.addEventListener('change', () => { if (+tsizeIn.value > 0) setTextFs(+tsizeIn.value); if (textInput) textInput.ta.focus(); });
+    tsizeIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); tsizeIn.blur(); } });
 
     // Capture keys at window level so the host page (YouTube hotkeys) never sees them while the editor is open.
     function onKey(ev) {
       if (closed) return;
+      // typing in the text box or the text-size field: their own handlers run (and stop the key from reaching the page)
+      if ((textInput && ev.target === textInput.ta) || ev.target === tsizeIn) return;
       ev.stopImmediatePropagation();
-      if (textInput && ev.target === textInput.ta) return;
       const k = ev.key.toLowerCase(), mod = ev.ctrlKey || ev.metaKey;
       if (k === ' ') { spaceDown = true; ev.preventDefault(); return; }
-      if (k === 'escape') { ev.preventDefault(); if (tool === 'crop') setTool('pan'); else close(); return; }
+      if (k === 'escape') { ev.preventDefault(); if (!dlMenu.hidden) dlMenu.hidden = true; else if (tool === 'crop') setTool('pan'); else if (sel != null) select(null); else close(); return; }
+      if ((k === 'delete' || k === 'backspace') && sel != null) { ev.preventDefault(); deleteSelected(); return; }
+      if (!mod && (k === '[' || k === ']') && (tool === 'text' || (selShape() && selShape().type === 'text'))) { ev.preventDefault(); stepTextFs(k === ']' ? 1 : -1); return; }
       if (mod && k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
       if (mod && k === 'y') { ev.preventDefault(); redo(); return; }
       if (mod && k === 's') { ev.preventDefault(); save(); return; }

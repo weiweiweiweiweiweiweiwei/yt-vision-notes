@@ -37,7 +37,7 @@
     ],
     onNavigate: (id) => {
       try { localStorage.setItem('winBoard', id); } catch (e) { /* ignore */ }
-      remote.api.getBoard(id).then((b) => { document.title = (b && b.id !== YVN.HOME ? b.title + ' — ' : '') + 'YT Vision Notes'; });
+      remote.api.getBoard(id).then((b) => { document.title = (b && b.id !== YVN.HOME ? b.title + ' — ' : '') + '米拉諾筆記'; });
     },
   });
   theme();

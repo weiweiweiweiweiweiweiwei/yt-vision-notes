@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "YT Vision Notes — YouTube screenshot notes",
-  "short_name": "YT Vision Notes",
+  "name": "米拉諾筆記 — YouTube screenshot notes",
+  "short_name": "米拉諾筆記",
   "version": "0.4.0",
   "description": "Whiteboard-style screenshot notes right next to YouTube: boards inside boards, free-form cards, a resizable or pop-out panel, synced to your Google Drive.",
   "icons": {
@@ -30,7 +30,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "YT Vision Notes",
+    "default_title": "米拉諾筆記",
     "default_popup": "popup.html"
   },
   "content_scripts": [

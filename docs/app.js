@@ -281,7 +281,7 @@
     onNavigate: (id) => {
       const want = id === YVN.HOME ? '#/' : `#/b/${encodeURIComponent(id)}`;
       if (location.hash !== want && !(id === YVN.HOME && !location.hash)) { ignoreHash = true; location.hash = want; }
-      store.getBoard(id).then((b) => { document.title = `${b && b.id !== YVN.HOME ? b.title + ' — ' : ''}YT Vision Notes`; });
+      store.getBoard(id).then((b) => { document.title = `${b && b.id !== YVN.HOME ? b.title + ' — ' : ''}米拉諾筆記`; });
     },
   });
   applyTheme();

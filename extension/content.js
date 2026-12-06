@@ -204,7 +204,7 @@
       b.classList.toggle('on', S.on && !S.popped);
       b.classList.toggle('popped', S.popped);
       b.setAttribute('aria-pressed', String(S.on));
-      b.title = S.popped ? 'Notes are open in a separate window (click to switch)' : 'Vision Notes';
+      b.title = S.popped ? 'Notes are open in a separate window (click to switch)' : '米拉諾筆記';
     }
     if (active) mountPanel();
     applyWidth();
@@ -233,7 +233,7 @@
       'M6.6 13.2C8.2 11.7 10.8 11.5 12.8 12.4C14.4 13.1 16.2 12.8 17.3 11.7', 'M4.7 14.8C5 13.9 5.7 13.4 6.6 13.2', 'M10.3 9.6C11.2 10.4 12.4 10.5 13.3 10', 'M14 16.9C14.9 16.4 15.9 16.6 16.7 17.1',
     ];
     for (const d of BRAIN) { const p = document.createElementNS(svgNS, 'path'); p.setAttribute('d', d); svg.appendChild(p); }
-    const btn = el('button', { class: 'ytp-button yvn-toggle', title: 'Vision Notes', 'aria-label': 'Vision Notes', 'aria-pressed': String(S.on), onclick: () => setOn(!(S.on && !S.popped)) });
+    const btn = el('button', { class: 'ytp-button yvn-toggle', title: '米拉諾筆記', 'aria-label': '米拉諾筆記', 'aria-pressed': String(S.on), onclick: () => setOn(!(S.on && !S.popped)) });
     btn.appendChild(svg);
     bar.prepend(btn);
     render();

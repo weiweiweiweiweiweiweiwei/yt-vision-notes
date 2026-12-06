@@ -1,4 +1,4 @@
-/* YT-Vision-Notes — Lightbox / editor styles (all classes prefixed yvne-) */
+/* 米拉諾筆記 (YT-Vision-Notes) — Lightbox / editor styles (all classes prefixed yvne-) */
 .yvne-root {
   position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column;
   background: rgba(12, 13, 16, .96); color: #ececf0; outline: none;
@@ -24,7 +24,19 @@
 .yvne-primary:hover:not(:disabled) { background: #5373e7; }
 .yvne-color { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #17181c; outline: 1px solid #4a4d57; cursor: pointer; padding: 0; }
 .yvne-color.on { outline: 2px solid #fff; }
+.yvne-size { display: inline-flex; align-items: center; gap: 6px; color: #9a9ca6; font-size: 12px; }
 .yvne-size input { width: 90px; accent-color: #6e8cff; vertical-align: middle; }
+.yvne-tsize { display: inline-flex; align-items: center; gap: 4px; color: #9a9ca6; font-size: 12px; }
+.yvne-tsize > span:first-child { margin-right: 2px; }
+.yvne-tsize input { width: 58px; height: 34px; padding: 0 6px; border: 1px solid #3a3d46; border-radius: 8px; background: #101114; color: #ececf0; font: inherit; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.yvne-tsize input:focus { outline: 2px solid #6e9bff; outline-offset: 0; }
+.yvne-btn.yvne-sm { min-width: 30px; padding: 0 7px; font-weight: 600; }
+.yvne-presets { display: inline-flex; gap: 2px; margin-left: 4px; padding-left: 6px; border-left: 1px solid #2c2e35; }
+.yvne-presets .yvne-btn { min-width: 28px; padding: 0 6px; font-size: 12px; font-weight: 600; }
+.yvne-dl { position: relative; }
+.yvne-dlmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; display: flex; flex-direction: column; gap: 4px; min-width: 150px; padding: 6px; border-radius: 10px; background: #17181c; border: 1px solid #2c2e35; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.yvne-dlmenu[hidden] { display: none; }
+.yvne-dlmenu .yvne-btn { text-align: left; }
 .yvne-count { color: #9a9ca6; font-variant-numeric: tabular-nums; }
 .yvne-ts { font-variant-numeric: tabular-nums; }
 .yvne-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
@@ -45,8 +57,8 @@
   background: #17181c; border: 1px solid #2c2e35; pointer-events: none;
 }
 .yvne-text {
-  position: absolute; min-width: 180px; padding: 2px 6px; border: 1px dashed #fff; border-radius: 4px; resize: none; overflow: hidden;
-  background: rgba(0, 0, 0, .55); font-weight: 700; line-height: 1.25; outline: none; font-family: inherit;
+  position: absolute; min-width: 120px; padding: 2px; margin: 0; border: 1px dashed #fff; border-radius: 4px; resize: none; overflow: hidden;
+  background: rgba(0, 0, 0, .35); font-weight: 700; line-height: 1.25; outline: none; font-family: inherit; white-space: pre; box-sizing: content-box;
 }
 .yvne-strip {
   display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; background: #17181c; border-top: 1px solid #2c2e35;
