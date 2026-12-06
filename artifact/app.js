@@ -125,13 +125,14 @@
     try { data = JSON.parse(await file.text()); } catch (e) { return toast('That file is not a 米拉諾筆記 backup'); }
     if (!data || data.format !== 'milano-notes-backup' || !Array.isArray(data.boards)) return toast('That file is not a 米拉諾筆記 backup');
     const imgs = Object.entries(data.images || {});
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, firstErr = '';
+    if (imgs.length && !store.assets) toast('Pictures can only be imported by the owner or an Editor/Contributor of this page');
     setStatus('busy', 'Importing…');
     try {
       for (const [key, rec] of imgs) {
         const i = key.lastIndexOf(':');
         try { await store._putBlob(key.slice(0, i), key.slice(i + 1), await YVN.dataURLToBlob(rec.data), false, rec.editedAt || 0); }
-        catch (e) { failed++; console.warn(e); }
+        catch (e) { failed++; firstErr = firstErr || (e && (e.message || e.code)) || String(e); console.warn(e); }
         done++;
         if (done % 3 === 0 || done === imgs.length) setStatus('busy', `Importing pictures ${done}/${imgs.length}`);
       }
@@ -150,7 +151,7 @@
         setStatus('busy', `Importing boards ${n}/${data.boards.length}`);
       }
       await store.flushed();
-      toast(`Imported ${n} boards and ${imgs.length - failed} pictures` + (failed ? ` (${failed} could not be uploaded)` : ''));
+      toast(`Imported ${n} boards and ${imgs.length - failed} of ${imgs.length} pictures` + (failed ? `. ${failed} failed: ${firstErr}` : ''));
     } catch (e) { console.error(e); toast('Import stopped: ' + (e.message || e.code || e)); }
     setStatus('ok', 'Live', 'Shared: everyone with access sees changes as they happen');
     view.open(YVN.HOME);

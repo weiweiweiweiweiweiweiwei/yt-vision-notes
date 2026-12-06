@@ -65,7 +65,16 @@
       r.onerror = () => rej(r.error);
       r.readAsDataURL(blob);
     });
-  YVN.dataURLToBlob = async (dataURL) => (await fetch(dataURL)).blob();
+  // Decoded by hand: fetch() of a data: URL is blocked inside the Claude artifact's sandbox (and some extension pages)
+  YVN.dataURLToBlob = async (dataURL) => {
+    const m = /^data:([^;,]*)((?:;[^;,]*)*),(.*)$/s.exec(String(dataURL));
+    if (!m) throw new Error('not a data URL');
+    const type = m[1] || 'application/octet-stream';
+    if (!/;base64/i.test(m[2])) return new Blob([decodeURIComponent(m[3])], { type });
+    const bin = atob(m[3]), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type });
+  };
 
   // ---------- schema factories ----------
   YVN.emptyIndex = () => ({
